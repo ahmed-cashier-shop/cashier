@@ -80,9 +80,32 @@ function seedStock(){
   if(done||(S.seeds&&S.seeds.stock_v1))return;
   var snap=JSON.stringify(S);var have={};S.items.forEach(function(i){have[nkey(i.name)]=1});var n=0;
   if(!S.seeds)S.seeds={};
-  SEED.forEach(function(r){if(have[nkey(r[0])])return;S.items.push({id:id(),name:r[0],buy:0,sell:0,qty:r[1]});n++});
+  var agg={},ord=[];SEED.forEach(function(r){var k=nkey(r[0]);if(agg[k]){agg[k].qty=r2(agg[k].qty+r[1])}else{agg[k]={name:r[0],qty:r[1]};ord.push(k)}});
+  ord.forEach(function(k){if(have[k])return;S.items.push({id:id(),name:agg[k].name,buy:0,sell:0,qty:agg[k].qty});n++});
   S.seeds.stock_v1=Date.now();
   if(save()){try{localStorage.setItem(SEED_KEY,String(Date.now()))}catch(e){}SEEDMSG="تم تحميل "+n+" صنف من المخزن"}
+  else{S=JSON.parse(snap)}
+ }catch(e){}
+}
+
+var MERGE_KEY="cashier_migrate_merge_v2";var MERGEMSG="";
+function mergeSeedDups(){
+ try{if(LOADWARN)return;
+  var done=false;try{done=!!localStorage.getItem(MERGE_KEY)}catch(e){}
+  if(done||(S.seeds&&S.seeds.merge_v2))return;
+  if(!S.seeds||!S.seeds.stock_v1)return;
+  var snap=JSON.stringify(S);var sq={};SEED.forEach(function(r){var k=nkey(r[0]);(sq[k]=sq[k]||[]).push(r[1])});
+  var sold={};S.sales.forEach(function(s){(s.lines||[]).forEach(function(l){sold[l.iid]=1})});
+  var grp={};S.items.forEach(function(i){var k=nkey(i.name);(grp[k]=grp[k]||[]).push(i)});
+  var drop={},m=0;
+  Object.keys(grp).forEach(function(k){var g=grp[k];if(g.length<2||!sq[k])return;
+   var ok=g.every(function(i){return !(i.buy>0)&&!(i.sell>0)&&!sold[i.id]&&sq[k].indexOf(i.qty)>-1&&i.name===g[0].name});
+   if(!ok)return;
+   var tot=0;g.forEach(function(i){tot=r2(tot+i.qty)});g[0].qty=tot;g.slice(1).forEach(function(i){drop[i.id]=1});m++});
+  if(m){try{localStorage.setItem("cashier_premerge_v2_backup",snap)}catch(e){}
+   S.items=S.items.filter(function(i){return !drop[i.id]})}
+  if(!S.seeds)S.seeds={};S.seeds.merge_v2=Date.now();
+  if(save()){try{localStorage.setItem(MERGE_KEY,String(Date.now()))}catch(e){}if(m)MERGEMSG="تم دمج "+m+" صنف مكرر"}
   else{S=JSON.parse(snap)}
  }catch(e){}
 }
@@ -276,8 +299,8 @@ function openModal(h){closeModal();var m=document.createElement("div");m.classNa
 function closeModal(){var m=document.getElementById("modal");if(m)m.remove()}
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 if(!LOADWARN&&!save()){}
-seedStock();
-render();if(SEEDMSG)toast(SEEDMSG);
+seedStock();mergeSeedDups();
+render();if(SEEDMSG)toast(SEEDMSG);if(MERGEMSG)toast(MERGEMSG);
 </script>
 <script>if("serviceWorker"in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})</script>
 </body>
