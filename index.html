@@ -110,6 +110,29 @@ function mergeSeedDups(){
  }catch(e){}
 }
 
+var WIPE_KEY="cashier_migrate_wipe_v3";var WIPEMSG="";
+function wipePreSeed(){
+ try{if(LOADWARN)return;
+  var done=false;try{done=!!localStorage.getItem(WIPE_KEY)}catch(e){}
+  if(done||(S.seeds&&S.seeds.wipe_v3))return;
+  if(!S.seeds||!S.seeds.stock_v1||!S.seeds.merge_v2)return;
+  var snap=JSON.stringify(S);var sk={};SEED.forEach(function(r){sk[nkey(r[0])]=1});
+  var first=0;S.items.forEach(function(i){if(sk[nkey(i.name)]&&!(i.buy>0)&&!(i.sell>0)&&(!first||i.id<first))first=i.id});
+  var ts0=S.seeds.stock_v1,c={i:0,s:0,p:0,c:0};
+  if(first){
+   try{localStorage.setItem("cashier_prewipe_v3_backup",snap)}catch(e){}
+   var n0=S.items.length;S.items=S.items.filter(function(i){return i.id>=first});c.i=n0-S.items.length;
+   n0=S.sales.length;S.sales=S.sales.filter(function(s){return s.ts>=ts0});c.s=n0-S.sales.length;
+   n0=S.payments.length;S.payments=S.payments.filter(function(p){return p.ts>=ts0});c.p=n0-S.payments.length;
+   var used={};S.sales.forEach(function(s){used[s.cid]=1});S.payments.forEach(function(p){used[p.cid]=1});
+   n0=S.customers.length;S.customers=S.customers.filter(function(x){return x.id>=first||used[x.id]});c.c=n0-S.customers.length;
+  }
+  S.seeds.wipe_v3=Date.now();
+  if(save()){try{localStorage.setItem(WIPE_KEY,String(Date.now()))}catch(e){}if(c.i+c.s+c.p+c.c)WIPEMSG="تم مسح البيانات التجريبية القديمة"}
+  else{S=JSON.parse(snap)}
+ }catch(e){}
+}
+
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));if(localStorage.getItem(KEY)===null)throw 0;SAVEFAIL=false;return true}catch(e){SAVEFAIL=true;return false}}
 function commit(fn){var snap=JSON.stringify(S);fn();if(save())return true;S=JSON.parse(snap);render();saveFailModal();return false}
 function saveFailModal(){openModal('<h3 style="color:#c0392b">⚠️ لم يتم الحفظ!</h3><p>التليفون رفض حفظ البيانات (الذاكرة ممتلئة أو المتصفح في وضع خاص أو التخزين متوقف). <b>العملية الأخيرة لم تتم وتم التراجع عنها</b> وبياناتك القديمة كما هي. لا تعتمد على البرنامج قبل حل المشكلة.</p><p>الحل: اضغط حفظ نسخة احتياطية الآن، ثم حرر مساحة على التليفون أو افتح البرنامج من متصفح عادي (مش خاص)، ثم استرجع النسخة.</p><button class="btn green" onclick="exportJSON(true)">حفظ نسخة احتياطية الآن</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إغلاق</button>')}
@@ -299,8 +322,8 @@ function openModal(h){closeModal();var m=document.createElement("div");m.classNa
 function closeModal(){var m=document.getElementById("modal");if(m)m.remove()}
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 if(!LOADWARN&&!save()){}
-seedStock();mergeSeedDups();
-render();if(SEEDMSG)toast(SEEDMSG);if(MERGEMSG)toast(MERGEMSG);
+seedStock();mergeSeedDups();wipePreSeed();
+render();if(SEEDMSG)toast(SEEDMSG);if(MERGEMSG)toast(MERGEMSG);if(WIPEMSG)toast(WIPEMSG);
 </script>
 <script>if("serviceWorker"in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})</script>
 </body>
