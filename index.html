@@ -125,7 +125,7 @@ function wipePreSeed(){
    n0=S.sales.length;S.sales=S.sales.filter(function(s){return s.ts>=ts0});c.s=n0-S.sales.length;
    n0=S.payments.length;S.payments=S.payments.filter(function(p){return p.ts>=ts0});c.p=n0-S.payments.length;
    var used={};S.sales.forEach(function(s){used[s.cid]=1});S.payments.forEach(function(p){used[p.cid]=1});
-   n0=S.customers.length;S.customers=S.customers.filter(function(x){return x.id>=first||used[x.id]});c.c=n0-S.customers.length;
+   n0=S.customers.length;S.customers=S.customers.filter(function(x){return x.id>=first||used[x.id]||x.old||x.note||x.photo});c.c=n0-S.customers.length;
   }
   S.seeds.wipe_v3=Date.now();
   if(save()){try{localStorage.setItem(WIPE_KEY,String(Date.now()))}catch(e){}if(c.i+c.s+c.p+c.c)WIPEMSG="تم مسح البيانات التجريبية القديمة"}
@@ -149,7 +149,7 @@ function item(i){return S.items.find(function(x){return x.id===i})}
 function cust(i){return S.customers.find(function(x){return x.id===i})}
 function saleTotal(s){return s.lines.reduce(function(a,l){return a+l.qty*l.price},0)}
 function saleProfit(s){return s.lines.reduce(function(a,l){return a+l.qty*(l.price-l.buy)},0)}
-function owed(cid){var o=0;S.sales.forEach(function(s){if(s.cid===cid)o+=saleTotal(s)-s.paid});S.payments.forEach(function(p){if(p.cid===cid)o-=p.amount});return r2(o)}
+function owed(cid){var o=0;S.sales.forEach(function(s){if(s.cid===cid)o+=saleTotal(s)-s.paid});S.payments.forEach(function(p){if(p.cid===cid)o-=p.amount});var cc=cust(cid);if(cc&&cc.old)o+=cc.old;return r2(o)}
 function custBought(cid){return S.sales.filter(function(s){return s.cid===cid}).reduce(function(a,s){return a+saleTotal(s)},0)}
 function todaySales(){var k=dayKey(Date.now());return S.sales.filter(function(s){return dayKey(s.ts)===k})}
 function soldToday(iid){var q=0;todaySales().forEach(function(s){s.lines.forEach(function(l){if(l.iid===iid)q+=l.qty})});return q}
@@ -280,18 +280,35 @@ function vCust(){
   h+='<div class="item tap" onclick="custDetail('+c.id+')"><div><div class="n">'+esc(c.name)+'</div><div class="s">إجمالي مشترياته: '+fmt(custBought(c.id))+(c.phone?' · '+esc(c.phone):'')+'</div></div><div style="text-align:left">'+(o>0?'<span class="tag red">عليه '+fmt(o)+'</span>':(o<0?'<span class="tag">له '+fmt(-o)+'</span>':'<span class="tag grn">خالص</span>'))+'</div></div>'});
  return h+'</div>';
 }
-function addCustomer(fromPos){openModal('<h3>عميل جديد</h3><label>الاسم</label><input id="c_name"><label>رقم التليفون (اختياري)</label><input id="c_ph" inputmode="tel"><button class="btn green" onclick="saveCust('+(fromPos?1:0)+')">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>')}
-function saveCust(fp){var n=document.getElementById("c_name").value.trim();if(!n){toast("اكتب اسم العميل");return}var c={name:n,phone:document.getElementById("c_ph").value.trim()};if(!commit(function(){c.id=id();S.customers.push(c)}))return;if(fp)cartCust=String(c.id);closeModal();render()}
+function addCustomer(fromPos){pendPhoto=null;openModal('<h3>عميل جديد</h3><label>الاسم</label><input id="c_name"><label>رقم التليفون (اختياري)</label><input id="c_ph" inputmode="tel"><label>حساب قديم (اختياري)</label><input id="c_old" inputmode="decimal" placeholder="المبلغ اللي عليه من قبل"><label>ملاحظات (اختياري)</label><textarea id="c_note" rows="2" style="width:100%"></textarea>'+photoField()+'<button class="btn green" onclick="saveCust('+(fromPos?1:0)+')">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>')}
+function saveCust(fp){var n=document.getElementById("c_name").value.trim();if(!n){toast("اكتب اسم العميل");return}var c={name:n,phone:document.getElementById("c_ph").value.trim()};var ob=r2(num(document.getElementById("c_old").value));if(ob)c.old=ob;var nt=document.getElementById("c_note").value.trim();if(nt)c.note=nt;if(pendPhoto)c.photo=pendPhoto;if(!commit(function(){c.id=id();S.customers.push(c)}))return;if(fp)cartCust=String(c.id);closeModal();render()}
 function custDetail(cid){var c=cust(cid);var o=owed(cid);
  var ev=[];S.sales.filter(function(s){return s.cid===cid}).forEach(function(s){ev.push({ts:s.ts,t:"s",s:s})});S.payments.filter(function(p){return p.cid===cid}).forEach(function(p){ev.push({ts:p.ts,t:"p",p:p})});ev.sort(function(a,b){return b.ts-a.ts});
  var h='<h3>'+esc(c.name)+'</h3><div class="stats"><div class="stat"><span>إجمالي المشتريات</span><b>'+fmt(custBought(cid))+'</b></div><div class="stat '+(o>0?"r":"g")+'"><span>'+(o<0?"له عندنا":"المطلوب منه")+'</span><b>'+fmt(Math.abs(o))+'</b></div></div>';
- h+='<label>تسجيل دفعة من العميل</label><div class="row"><input id="pay_amt" inputmode="decimal" placeholder="المبلغ" style="margin:0"><button class="btn green" onclick="addPay('+cid+')">تسجيل</button></div><div style="height:10px"></div><h3>الحركات</h3>';
+ h+='<div class="item"><div><div class="n">حساب قديم: '+(c.old?fmt(c.old)+' ج.م':'لا يوجد')+'</div>'+(c.note?'<div class="s">'+esc(c.note)+'</div>':'')+(c.photo?'<img src="'+c.photo+'" onclick="viewPhoto('+cid+')" style="width:90px;border-radius:8px;margin-top:6px;display:block">':'')+'</div><button class="sm" onclick="editOld('+cid+')">تعديل</button></div><label>تسجيل دفعة من العميل</label><div class="row"><input id="pay_amt" inputmode="decimal" placeholder="المبلغ" style="margin:0"><button class="btn green" onclick="addPay('+cid+')">تسجيل</button></div><div style="height:10px"></div><h3>الحركات</h3>';
  if(!ev.length)h+='<div class="empty">لا يوجد حركات</div>';
  ev.forEach(function(e){if(e.t==="s"){var rest=r2(saleTotal(e.s)-e.s.paid);h+='<div class="item tap" onclick="showReceipt('+e.s.id+')"><div><div class="n">فاتورة '+e.s.id+'</div><div class="s">'+timeStr(e.s.ts)+' · '+e.s.lines.map(function(l){return esc(l.name)+" ×"+l.qty}).join("، ")+'</div></div><div style="text-align:left"><b>'+fmt(saleTotal(e.s))+'</b>'+(rest>0?'<div class="low" style="font-size:13px">آجل '+fmt(rest)+'</div>':'')+'</div></div>'}
   else h+='<div class="item"><div><div class="n" style="color:#1b8a4b">دفعة</div><div class="s">'+timeStr(e.p.ts)+'</div></div><div><b>'+fmt(e.p.amount)+'</b> <button class="sm red" onclick="delPay('+e.p.id+','+cid+')">حذف</button></div></div>'});
  h+='<div style="height:10px"></div>'+(c.phone?'<a class="btn" style="display:block;text-align:center;text-decoration:none;background:#25a244;border-radius:10px;padding:12px;color:#fff;font-weight:700;margin-bottom:8px" target="_blank" href="https://wa.me/'+(c.phone.replace(/\D/g,"").replace(/^0/,"2"))+'?text='+encodeURIComponent("أهلا "+c.name+"، المطلوب منكم عندنا: "+fmt(o)+" ج.م")+'">تذكير بالمبلغ واتساب</a>':'')+
  '<button class="btn gray" onclick="closeModal()">إغلاق</button><div style="height:8px"></div><button class="btn red" onclick="delCust('+cid+')">حذف العميل</button>';
  openModal(h)}
+var pendPhoto=null;
+function photoField(){return '<label>صورة فاتورة قديمة (اختياري)</label><input id="c_photo" type="file" accept="image/*" onchange="pickPhoto(this)"><div id="c_pinfo" class="s"></div>'}
+function storeUsed(){var n=0;try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);n+=k.length+(localStorage.getItem(k)||"").length}}catch(e){}return n}
+function pickPhoto(inp){var f=inp.files[0];var info=document.getElementById("c_pinfo");if(!f)return;info.textContent="جاري تصغير الصورة...";
+ var rd=new FileReader();rd.onerror=function(){info.textContent="تعذر قراءة الصورة";pendPhoto=null};
+ rd.onload=function(){var im=new Image();im.onerror=function(){info.textContent="الصورة غير صالحة";pendPhoto=null};
+  im.onload=function(){var out="",mx=800,q=0.6;
+   for(var t=0;t<3;t++){var sc=Math.min(1,mx/Math.max(im.width,im.height));var cv=document.createElement("canvas");cv.width=Math.max(1,Math.round(im.width*sc));cv.height=Math.max(1,Math.round(im.height*sc));var cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(im,0,0,cv.width,cv.height);out=cv.toDataURL("image/jpeg",q);if(out.length<250000)break;mx=Math.round(mx*0.75);q=0.5}
+   var left=4500000-storeUsed()-out.length*2;
+   if(left<0){pendPhoto=null;info.innerHTML='<span style="color:#c0392b">⚠️ مساحة التخزين ممتلئة تقريبا، الصورة مش هتتحفظ. احفظ نسخة احتياطية وامسح صور قديمة.</span>';return}
+   pendPhoto=out;info.innerHTML='تم تجهيز الصورة ('+Math.round(out.length/1024)+' ك.ب)'+(left<1000000?' <span style="color:#c0392b">⚠️ المساحة قربت تخلص</span>':'')};
+  im.src=rd.result};rd.readAsDataURL(f)}
+function viewPhoto(cid){var c=cust(cid);if(!c||!c.photo)return;openModal('<img src="'+c.photo+'" style="width:100%;border-radius:8px"><div style="height:8px"></div><button class="btn gray" onclick="custDetail('+cid+')">رجوع</button><div style="height:8px"></div><button class="btn red" onclick="delPhoto('+cid+')">حذف الصورة</button>')}
+function delPhoto(cid){if(!confirm("حذف الصورة؟"))return;var c=cust(cid);if(!commit(function(){delete c.photo}))return;render();custDetail(cid)}
+function editOld(cid){var c=cust(cid);pendPhoto=null;openModal('<h3>حساب قديم - '+esc(c.name)+'</h3><label>الحساب القديم (المبلغ اللي عليه من قبل)</label><input id="e_old" inputmode="decimal" value="'+(c.old||"")+'"><label>ملاحظات</label><textarea id="e_note" rows="3" style="width:100%">'+esc(c.note||"")+'</textarea>'+photoField().replace("صورة فاتورة قديمة (اختياري)",c.photo?"استبدال الصورة (اتركها فاضية للإبقاء عليها)":"صورة فاتورة قديمة (اختياري)")+'<button class="btn green" onclick="saveOld('+cid+')">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="custDetail('+cid+')">إلغاء</button>')}
+function saveOld(cid){var c=cust(cid);var a=r2(num(document.getElementById("e_old").value));var nt=document.getElementById("e_note").value.trim();var ph=pendPhoto;
+ if(!commit(function(){if(a)c.old=a;else delete c.old;if(nt)c.note=nt;else delete c.note;if(ph)c.photo=ph}))return;render();custDetail(cid);toast("تم الحفظ")}
 function addPay(cid){var a=num(document.getElementById("pay_amt").value);if(a<=0){toast("اكتب المبلغ");return}if(!commit(function(){S.payments.push({id:id(),ts:Date.now(),cid:cid,amount:r2(a)})}))return;render();custDetail(cid);toast("تم تسجيل الدفعة")}
 function delPay(pid,cid){if(!confirm("حذف الدفعة؟"))return;if(!commit(function(){S.payments=S.payments.filter(function(p){return p.id!==pid})}))return;render();custDetail(cid)}
 function delCust(cid){if(owed(cid)!==0&&!confirm("العميل عليه رصيد غير صفر. حذف برضه؟"))return;if(!confirm("متأكد من حذف العميل؟ فواتيره هتتحول لنقدي."))return;if(!commit(function(){S.sales.forEach(function(s){if(s.cid===cid)s.cid=null});S.payments=S.payments.filter(function(p){return p.cid!==cid});S.customers=S.customers.filter(function(c){return c.id!==cid})}))return;closeModal();render()}
