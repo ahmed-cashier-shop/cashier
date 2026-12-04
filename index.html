@@ -327,7 +327,7 @@ function invText(txt){var d;var t=String(txt).replace(/^\uFEFF/,"").trim();var i
  INV={supplier:String(d.supplier||""),date:String(d.date||dayKey(Date.now())),no:String(d.no||""),total:+d.total||0,note:String(d.note||""),lines:ls};invShow()}
 function invTokens(n){return nzc(n).split(/[^a-z0-9\u0600-\u06ff]+/).filter(function(t){return t.length>1})}
 function invCands(l){var t=invTokens(l.name);var out=[];S.items.forEach(function(it){var m=l.code&&it.code&&it.code===l.code?100:(nzc(it.name)===nzc(l.name)?99:0);if(!m){var u=invTokens(it.name);var c=0;t.forEach(function(x){if(u.indexOf(x)>-1)c++});if(c>=2&&c>=t.length-1)m=c}if(m)out.push({id:it.id,m:m})});out.sort(function(a,b){return b.m-a.m});return out.slice(0,4)}
-function invShow(){var d=INV;var sups=A("suppliers");var nk=nzc(d.supplier);var selS="new";sups.forEach(function(s){if(nzc(s.name)===nk&&nk)selS=String(s.id)});
+function invShow(){PEND_PHOTO=null;var d=INV;var sups=A("suppliers");var nk=nzc(d.supplier);var selS="new";sups.forEach(function(s){if(nzc(s.name)===nk&&nk)selS=String(s.id)});
  var dup=A("invs").some(function(v){return v.key===invKey()});
  var h='<h3>📥 استلام فاتورة مورد</h3><div class="s" style="margin-bottom:8px">راجع كل حاجة. لحد ما تضغط «تطبيق» مفيش حاجة بتتغير.</div>'+(dup?'<div class="card" style="background:#fbe3e0;color:#8e1d12"><b>⚠️ الفاتورة دي اتسجلت قبل كده.</b> لو طبقتها تاني الكميات هتتضاف مرتين.</div>':'')+
  '<label>المورد</label><select id="iv_sup" onchange="document.getElementById(\'iv_new\').style.display=this.value===\'new\'?\'block\':\'none\'">'+sups.map(function(s){return '<option value="'+s.id+'"'+(String(s.id)===selS?' selected':'')+'>'+esc(s.name)+'</option>'}).join("")+'<option value="new"'+(selS==="new"?' selected':'')+'>➕ مورد جديد</option></select><input id="iv_new" placeholder="اسم المورد الجديد" value="'+esc(d.supplier)+'" style="display:'+(selS==="new"?'block':'none')+'">'+
@@ -340,6 +340,7 @@ function invShow(){var d=INV;var sups=A("suppliers");var nk=nzc(d.supplier);var 
   '<div class="row"><div><label>الكمية</label><input id="iv_q'+i+'" inputmode="decimal" value="'+l.qty+'" oninput="invTot()"></div><div><label>سعر الشراء</label><input id="iv_b'+i+'" inputmode="decimal" value="'+l.buy+'" oninput="invTot()"></div></div>'+
   '<label>يتسجل في المخزن</label><select id="iv_m'+i+'" onchange="invMatchInfo('+i+')"><option value="0"'+(sel?'':' selected')+'>➕ صنف جديد بالاسم ده</option>'+c.map(function(x){var it=item(x.id);return '<option value="'+it.id+'"'+(it.id===sel?' selected':'')+'>يتضاف على: '+esc(it.name)+' (موجود '+fmt(it.qty)+')</option>'}).join("")+'</select><div class="s" id="iv_i'+i+'"></div></div>'});
  h+='</div><div class="card" style="background:#eaf0f5"><div>إجمالي الأسطر المحددة: <b id="iv_t"></b></div><div class="s">المكتوب في الفاتورة: <b>'+money(d.total)+'</b></div><div id="iv_w" class="low"></div></div>'+
+ '<div class="card"><h3>📷 صورة الفاتورة (اختياري)</h3><div class="s">تتخزن على جهازك بس، مش بتطلع على النت.</div><input type="file" accept="image/*" onchange="invPhotoPick(this)"><div id="iv_ph"></div></div>'+
  '<button class="btn green" onclick="invApply()">تطبيق (ضيف للمخزن وسجل عند المورد)</button><div style="height:8px"></div><button class="btn gray" onclick="INV=null;closeModal()">إلغاء</button>';
  openModal(h);d.lines.forEach(function(l,i){invMatchInfo(i)});invTot()}
 function invKey(){var d=INV;return nzc(d.supplier)+"|"+d.no+"|"+r2(d.total)+"|"+d.lines.length}
@@ -360,11 +361,62 @@ function invApply(){var d=INV;var rows=[];
  var res=commit(function(){ens();if(!S.invs)S.invs=[];
   var sid;if(supSel==="new"){sid=id();S.suppliers.push({id:sid,name:newName,phone:"",items:"",note:""})}else sid=+supSel;
   rows.forEach(function(r){if(r.m){var it=item(r.m);it.qty=r2(it.qty+r.q);it.buy=r.b;if(r.code&&!it.code)it.code=r.code}else{S.items.push({id:id(),name:r.n,buy:r.b,sell:0,qty:r.q,cat:autoCat(r.n),code:r.code||""})}});
-  var note="فاتورة"+(no?" رقم "+no:"")+" · "+rows.length+" صنف";var ts=dateTs(dt);var tx={id:id(),sid:sid,type:"buy",ts:ts,amount:total,note:note};S.supTx.push(tx);
-  if(pay==="paid")S.supTx.push({id:id(),sid:sid,type:"pay",ts:ts,amount:total,note:"دفع فاتورة"+(no?" رقم "+no:"")});
-  S.invs.push({id:id(),ts:Date.now(),sid:sid,date:dt,no:no,total:total,count:rows.length,key:invKey()})});
- if(!res)return;INV=null;closeModal();teamSec="sup";render();toast("تم تسجيل الفاتورة وإضافة الأصناف للمخزن")}
+  var invId=id();var note="فاتورة"+(no?" رقم "+no:"")+" · "+rows.length+" صنف";var ts=dateTs(dt);var tx={id:id(),sid:sid,type:"buy",ts:ts,amount:total,note:note,invId:invId};S.supTx.push(tx);
+  if(pay==="paid")S.supTx.push({id:id(),sid:sid,type:"pay",ts:ts,amount:total,note:"دفع فاتورة"+(no?" رقم "+no:""),invId:invId});
+  S.invs.push({id:invId,ts:Date.now(),sid:sid,date:dt,no:no,total:total,count:rows.length,key:invKey(),pay:pay,lines:rows.map(function(r){return {n:r.n,q:r.q,b:r.b}})});
+  NEWINV=invId});
+ if(!res)return;var nid=NEWINV;NEWINV=null;var ph=PEND_PHOTO;PEND_PHOTO=null;INV=null;closeModal();teamSec="sup";render();toast("تم تسجيل الفاتورة وإضافة الأصناف للمخزن");
+ if(ph&&nid)idbPut("inv_"+nid,ph).then(function(){toast("اتخزنت صورة الفاتورة على جهازك")}).catch(function(){toast("الفاتورة اتسجلت، بس الصورة مش اتخزنت")})}
 
+/* ---------- فواتير الموردين: قايمة / فتح / صورة / تصحيح ---------- */
+var PEND_PHOTO=null,NEWINV=null;
+function idbOpen(){return new Promise(function(res,rej){try{var r=indexedDB.open("cashier_media",1);r.onupgradeneeded=function(){var db=r.result;if(!db.objectStoreNames.contains("blob"))db.createObjectStore("blob")};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}}catch(e){rej(e)}})}
+function idbPut(k,v){return idbOpen().then(function(db){return new Promise(function(res,rej){var t=db.transaction("blob","readwrite");t.objectStore("blob").put(v,k);t.oncomplete=function(){res(1)};t.onerror=function(){rej(t.error)}})})}
+function idbGet(k){return idbOpen().then(function(db){return new Promise(function(res,rej){var t=db.transaction("blob","readonly");var q=t.objectStore("blob").get(k);q.onsuccess=function(){res(q.result||null)};q.onerror=function(){rej(q.error)}})})}
+function invOf(iid){return A("invs").find(function(x){return x.id===iid})}
+function invListHtml(list,showSup){
+ if(!list||!list.length)return '';
+ return list.map(function(v){var sn=showSup?sup(v.sid):null;var hasP=!!(v.lines&&v.lines.length);
+  return '<div class="item tap" onclick="invView('+v.id+')"><div><div class="n">'+(v.no?'فاتورة '+esc(v.no):'فاتورة مورد')+(sn?' · '+esc(sn.name):'')+'</div><div class="s">'+esc(v.date||dayKey(v.ts))+' · '+(v.count||(hasP?v.lines.length:0))+' صنف'+(v.pay==="paid"?' · مدفوعة كاش':' · آجل')+(hasP?'':' · السطور مش محفوظة')+'</div></div><b>'+fmt(v.total)+'</b></div>'}).join('')}
+function shrinkImg(src,mx,cb){var img=new Image();img.onload=function(){var w=img.width,h=img.height;if(w>mx||h>mx){var k=Math.min(mx/w,mx/h);w=Math.round(w*k);h=Math.round(h*k)}var c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(img,0,0,w,h);var d="";try{d=c.toDataURL("image/jpeg",0.78)}catch(e){d=src}cb(d)};img.onerror=function(){cb(src)};img.src=src}
+function invPhotoPick(inp){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){shrinkImg(r.result,1400,function(d){PEND_PHOTO=d;var box=document.getElementById("iv_ph");if(box)box.innerHTML='<img src="'+d+'" style="width:100%;border-radius:10px;margin-top:8px"><div class="s">هتتخزن مع الفاتورة على جهازك</div>'})};r.readAsDataURL(f)}
+function invPhotoSet(iid,inp){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){shrinkImg(r.result,1600,function(d){idbPut("inv_"+iid,d).then(function(){toast("اتخزنت الصورة على جهازك");invView(iid)}).catch(function(){toast("مش قادر أحفظ الصورة")})})};r.readAsDataURL(f)}
+function invTxRows(v,type){return A("supTx").filter(function(x){if(x.sid!==v.sid||x.type!==type)return false;if(x.invId)return x.invId===v.id;if(type==="buy"){if(r2(x.amount)!==r2(v.total))return false;if(v.no&&String(x.note||"").indexOf(v.no)<0)return false;return true}return String(x.note||"").indexOf("دفع")===0&&r2(x.amount)===r2(v.total)})}
+function invView(iid){var v=invOf(iid);if(!v)return;var sn=sup(v.sid);
+ var buyRows=invTxRows(v,"buy"),payRows=invTxRows(v,"pay");
+ var h='<h3>🧾 '+(v.no?'فاتورة '+esc(v.no):'فاتورة مورد')+'</h3>'+
+ '<div class="item"><span>المورد</span><b>'+esc(sn?sn.name:"(مش موجود)")+'</b></div>'+
+ '<div class="item"><span>التاريخ</span><b>'+esc(v.date||dayKey(v.ts))+'</b></div>'+
+ '<div class="item"><span>الإجمالي</span><b>'+money(v.total)+'</b></div>'+
+ '<div class="item"><span>الحساب</span><b>'+(buyRows.length?(payRows.length?'مدفوعة كاش':'آجل على المحل'):'مش متسجلة على حساب المورد')+'</b></div>';
+ if(v.lines&&v.lines.length){
+  h+='<h3>الأصناف ('+v.lines.length+')</h3>'+v.lines.map(function(l){return '<div class="item"><div><div class="n">'+esc(l.n)+'</div><div class="s">'+fmt(l.q)+' × '+fmt(l.b)+'</div></div><b>'+fmt(r2(l.q*l.b))+'</b></div>'}).join('')+
+   '<div class="item"><span>إجمالي السطور</span><b>'+money(r2(v.lines.reduce(function(a,l){return a+l.q*l.b},0)))+'</b></div>';
+ }else{
+  h+='<div class="card" style="background:#fff7e0"><div class="s">الفاتورة دي اتسجلت قبل التحديث، فسطورها مش محفوظة. الأصناف والكميات اتضافت للمخزن وقت التطبيق.</div><button class="btn" onclick="invAttachLines('+iid+')">📋 لصق كود الفاتورة علشان تتخزن سطورها</button></div>';
+ }
+ h+='<h3>صورة الفاتورة</h3><div id="iv_pv" class="s">بتحميل...</div><input type="file" accept="image/*" onchange="invPhotoSet('+iid+',this)">';
+ if(buyRows.length&&payRows.length)h+='<div style="height:8px"></div><button class="btn" onclick="invFixCredit('+iid+')">خليها آجل (أشيل دفعة الكاش من الحساب)</button>';
+ if(!buyRows.length)h+='<div style="height:8px"></div><button class="btn green" onclick="invFixBuy('+iid+')">سجّل '+fmt(v.total)+' على حساب المورد (آجل)</button>';
+ h+='<div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إغلاق</button>';
+ openModal(h);
+ idbGet("inv_"+iid).then(function(d){var b=document.getElementById("iv_pv");if(!b)return;b.innerHTML=d?'<img src="'+d+'" style="width:100%;border-radius:10px">':'<div class="s">مفيش صورة متخزنة. اختار صورة من تحت وتتخزن على جهازك بس.</div>'}).catch(function(){var b=document.getElementById("iv_pv");if(b)b.textContent="مفيش صورة"});
+}
+function invFixCredit(iid){var v=invOf(iid);if(!v)return;var ids=invTxRows(v,"pay").map(function(x){return x.id});if(!ids.length){toast("مفيش دفعة مرتبطة بالفاتورة");return}
+ if(!confirm("هشيل دفعة الكاش المرتبطة بالفاتورة دي من حساب المورد، ويبقى "+fmt(v.total)+" آجل عليه. متأكد؟"))return;
+ if(!commit(function(){S.supTx=S.supTx.filter(function(x){return ids.indexOf(x.id)<0});v.pay="credit"}))return;
+ render();invView(iid);toast("بقت آجل: "+fmt(v.total)+" على حساب المورد")}
+function invFixBuy(iid){var v=invOf(iid);if(!v)return;
+ if(!confirm("هسجل "+fmt(v.total)+" مشتريات آجل على حساب المورد. المخزن مش هيتغير. متأكد؟"))return;
+ if(!commit(function(){ens();S.supTx.push({id:id(),sid:v.sid,type:"buy",ts:dateTs(v.date||dayKey(Date.now())),amount:r2(v.total),note:"فاتورة"+(v.no?" رقم "+v.no:"")+" (تسجيل يدوي)",invId:v.id});v.pay="credit"}))return;
+ render();invView(iid);toast("اتسجلت على حساب المورد")}
+function invAttachLines(iid){openModal('<h3>📋 سطور الفاتورة</h3><div class="s" style="margin-bottom:8px">الصق كود الفاتورة اللي وصلك. هتتخزن السطور على الفاتورة بس، والمخزن وحساب المورد مش هيتغيروا.</div><textarea id="iv_txt2" style="width:100%;min-height:170px;font-family:monospace;font-size:13px;direction:ltr;text-align:left"></textarea><div style="height:8px"></div><button class="btn green" onclick="invAttachGo('+iid+')">حفظ السطور</button><div style="height:8px"></div><button class="btn gray" onclick="invView('+iid+')">رجوع</button>')}
+function invAttachGo(iid){var v=invOf(iid);if(!v)return;var t=document.getElementById("iv_txt2").value;var d=null;try{d=JSON.parse(t)}catch(e){var m=t.match(/\{[\s\S]*\}/);if(m){try{d=JSON.parse(m[0])}catch(e2){}}}
+ if(!d||!Array.isArray(d.lines)||!d.lines.length){toast("الكود مش مقروء");return}
+ var ls=d.lines.filter(function(l){return l&&l.name}).map(function(l){return {n:String(l.name),q:+l.qty||0,b:+l.buy||0}});
+ if(!ls.length){toast("مفيش سطور في الكود");return}
+ if(!commit(function(){v.lines=ls;v.count=ls.length;if(d.total)v.total=r2(+d.total||v.total)}))return;
+ invView(iid);toast("اتخزنت "+ls.length+" سطر")}
 /* ---------- أقسام الأصناف ---------- */
 var DEFCATS=["سخانات", "خلاطات", "كبة", "كاتل", "غسالة عادية", "غسالة أوتوماتيك", "مراوح", "بوتجاز", "تلاجات وتكييف", "مكواة", "إضاءة", "كابلات وأسلاك", "فيش ومشترك", "مفاتيح وبرايز", "قواطع", "مكثفات", "موتورات", "أخرى"];
 var CATRULES=[["موتورات", "^ماتور(?!.*(مروحه|خلاط))|^موتور|استارتر|طرمبه"], ["مفاتيح وبرايز", "^(لقمه|بريزه|سداده|شاسيه)|^وش(?!.*(مروحه|ماتور|كفر))"], ["تلاجات وتكييف", "تلاجه|فريون|اوفرلوت|راليه|فريزر|تكييف|ترموستات.*طرف"], ["سخانات", "سخان|تكنو|يونيفرسال|اوليمك|اولبيمك|رداخ|هيتر|فواني|طبق.*لتر|شاحن"], ["كاتل", "كاتل|كنكه"], ["بوتجاز", "بوتجاز|اكره|كوشه|كلبش انبوبه|مفصلات|اكور"], ["مكواة", "مكواه"], ["غسالة أوتوماتيك", "غساله.*(اتوماتيك|اوتوماتيك)|^سير اتوماتيك"], ["غسالة عادية", "غساله|قفيز|كاوتشه صرف|سوسته صرف|^سير \\d|^سير 14|^سير \\d+ صيني|خرطوم.*صرف|بلف شحن|فلتر ايطالي"], ["مراوح", "مروحه|ريشه|شداد|قنش|صموله|صموله|^بودي مروحه|^هوك|دراع حركه|مسمار رقبه|^وش مروحه"], ["خلاطات", "خلاط|شربون|^اولسيه"], ["كبة", "كبه|سفشق|شفشق|سفنتق|مطحنه|توابل|^(كاس|سكينه|جلده|ترس|قلب|كوبلن|جوكر|حله|طقم|بودي|درابوكس|جوان شفشق|ودن|بنز)|تورنيدو|تورنادو|^طقم"], ["مكثفات", "مكثف"], ["قواطع", "اتوماتيك|مفتاح اتوماتيك|بروتكتور"], ["فيش ومشترك", "مشترك|فيشه|منظم"], ["إضاءة", "لمبه|نيون|ليد|اسبوط|كشاف|ترنس|تراك|بكره|عود|دويل"], ["كابلات وأسلاك", "كابل|سلك|لفه|خرطوم|دكت|متر"], ["مفاتيح وبرايز", "مفتاح|بريزه|لوحه|علبه|بواط|اب داون|اب داون|صاحبه|جرس|ضاغط|كمثري|كاس|يد فكتوريا|وش"], ["موتورات", "ماتور|استارتر|طرمبه"]];
@@ -478,7 +530,8 @@ function vTeam(){
  h+='<button class="btn" onclick="invPick()">📥 استلام فاتورة مورد (ملف)</button><div style="height:8px"></div><input type="file" id="invf" accept="*/*,.json,.txt,application/json,text/plain" style="display:none" onchange="invLoad(this)"><button class="btn" onclick="invPaste()">📋 لصق كود فاتورة مورد</button><div style="height:8px"></div><button class="btn green" onclick="editSup(0)">➕ مورد جديد</button><div style="height:10px"></div><div class="card"><h3>الموردين</h3>';
  if(!A("suppliers").length)h+='<div class="empty">لسه مفيش موردين</div>';
  A("suppliers").forEach(function(s){var b=supBal(s.id);h+='<div class="item tap" onclick="supDetail('+s.id+')"><div><div class="n">'+esc(s.name)+'</div><div class="s">'+esc(s.items||"")+(s.phone?' · '+esc(s.phone):'')+'</div></div><b class="'+(b>0?"low":"")+'">'+(b>0?"عليك "+fmt(b):b<0?"ليك "+fmt(-b):"0")+'</b></div>'});
- return h+'</div>'}
+ h+='</div><div class="card"><h3>📄 فواتير الموردين</h3>'+(A("invs").length?invListHtml(A("invs").slice().sort(function(a,b){return b.ts-a.ts}).slice(0,50),true):'<div class="empty">لسه مفيش فواتير مسجلة</div>')+'</div>';
+ return h}
 function editEmp(eid){var e=eid?emp(eid):{name:"",phone:"",type:"monthly",salary:""};openModal('<h3>'+(eid?"تعديل موظف":"موظف جديد")+'</h3><label>الاسم</label><input id="m_name" value="'+esc(e.name)+'"><label>التليفون (اختياري)</label><input id="m_ph" inputmode="tel" value="'+esc(e.phone||"")+'"><label>نوع الراتب</label><select id="m_type"><option value="monthly"'+(e.type==="monthly"?" selected":"")+'>شهري</option><option value="daily"'+(e.type==="daily"?" selected":"")+'>يومية</option></select><label>المبلغ (الراتب الشهري أو اليومية)</label><input id="m_sal" inputmode="decimal" value="'+(e.salary||"")+'"><button class="btn green" onclick="saveEmp('+eid+')">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>')}
 function saveEmp(eid){var n=document.getElementById("m_name").value.trim();if(!n){toast("اكتب الاسم");return}var v={name:n,phone:document.getElementById("m_ph").value.trim(),type:document.getElementById("m_type").value,salary:r2(Math.max(0,num(document.getElementById("m_sal").value)))};if(!commit(function(){ens();if(eid){var e=emp(eid);e.name=v.name;e.phone=v.phone;e.type=v.type;e.salary=v.salary}else{v.id=id();S.employees.push(v)}}))return;closeModal();render();if(eid)empDetail(eid)}
 function empDetail(eid){var e=emp(eid);if(!e)return;var b=empBal(eid);var rows=[];
@@ -497,9 +550,9 @@ function delEmpRow(k,rid,eid){if(!confirm("حذف السطر ده؟"))return;if(
 function delEmp(eid){if(!confirm("حذف الموظف؟ مصروفاته القديمة هتفضل في المصروفات."))return;if(!confirm("متأكد؟"))return;if(!commit(function(){S.employees=S.employees.filter(function(x){return x.id!==eid});S.empEarn=(S.empEarn||[]).filter(function(x){return x.eid!==eid});S.expenses.forEach(function(x){if(x.eid===eid){delete x.eid;x.note=((x.note||"")+" (موظف محذوف)").trim()}})}))return;closeModal();render()}
 function editSup(sid){var s=sid?sup(sid):{name:"",phone:"",items:"",note:""};openModal('<h3>'+(sid?"تعديل مورد":"مورد جديد")+'</h3><label>الاسم</label><input id="p_name" value="'+esc(s.name)+'"><label>التليفون (اختياري)</label><input id="p_ph" inputmode="tel" value="'+esc(s.phone||"")+'"><label>بيوردلك إيه (اختياري)</label><input id="p_items" value="'+esc(s.items||"")+'"><label>ملاحظات (اختياري)</label><textarea id="p_note" rows="2" style="width:100%">'+esc(s.note||"")+'</textarea><button class="btn green" onclick="saveSup('+sid+')">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>')}
 function saveSup(sid){var n=document.getElementById("p_name").value.trim();if(!n){toast("اكتب اسم المورد");return}var v={name:n,phone:document.getElementById("p_ph").value.trim(),items:document.getElementById("p_items").value.trim(),note:document.getElementById("p_note").value.trim()};if(!commit(function(){ens();if(sid){var s=sup(sid);s.name=v.name;s.phone=v.phone;s.items=v.items;s.note=v.note}else{v.id=id();S.suppliers.push(v)}}))return;closeModal();render();if(sid)supDetail(sid)}
-function supDetail(sid){var s=sup(sid);if(!s)return;var b=supBal(sid);var rows=A("supTx").filter(function(x){return x.sid===sid}).sort(function(p,q){return q.ts-p.ts||q.id-p.id});
+function supDetail(sid){var s=sup(sid);if(!s)return;var b=supBal(sid);var rows=A("supTx").filter(function(x){return x.sid===sid}).sort(function(p,q){return q.ts-p.ts||q.id-p.id});var supInvs=A("invs").filter(function(v){return v.sid===sid}).sort(function(p,q){return q.ts-p.ts});
  openModal('<h3>'+esc(s.name)+'</h3><div class="s">'+esc(s.items||"")+(s.phone?' · '+esc(s.phone):'')+'</div>'+(s.note?'<div class="s">'+esc(s.note)+'</div>':'')+'<div class="total '+(b>0?"low":"")+'">'+(b>0?"عليك "+money(b):b<0?"ليك عنده "+money(-b):"الحساب صفر")+'</div>'+
- '<div class="row"><button class="btn" onclick="supTx('+sid+',\'buy\')">مشتريات آجل</button><button class="btn green" onclick="supTx('+sid+',\'pay\')">دفعة للمورد</button></div><div style="height:10px"></div><h3>السجل</h3>'+
+ '<div class="row"><button class="btn" onclick="supTx('+sid+',\'buy\')">مشتريات آجل</button><button class="btn green" onclick="supTx('+sid+',\'pay\')">دفعة للمورد</button></div>'+(supInvs.length?'<h3>فواتير المورد ('+supInvs.length+')</h3>'+invListHtml(supInvs,false):'')+'<div style="height:10px"></div><h3>السجل</h3>'+
  (rows.length?rows.map(function(r){return '<div class="item"><div><div class="n">'+(r.type==="buy"?"مشتريات آجل":"دفعة")+'</div><div class="s">'+dayKey(r.ts)+(r.note?' · '+esc(r.note):'')+'</div></div><div><b>'+(r.type==="buy"?"+":"−")+fmt(r.amount)+'</b> <button class="sm red" onclick="delSupTx('+r.id+','+sid+')">×</button></div></div>'}).join(""):'<div class="empty">—</div>')+
  '<div style="height:8px"></div><div class="row"><button class="btn gray" onclick="editSup('+sid+')">تعديل</button><button class="btn red" onclick="delSup('+sid+')">حذف</button></div><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إغلاق</button>')}
 function supTx(sid,type){var s=sup(sid);openModal('<h3>'+esc(s.name)+' - '+(type==="buy"?"مشتريات آجل":"دفعة للمورد")+'</h3><label>التاريخ</label><input id="q_date" type="date" value="'+dayKey(Date.now())+'"><label>المبلغ</label><input id="q_amt" inputmode="decimal"><label>ملاحظة (اختياري)</label><input id="q_note"><button class="btn green" onclick="saveSupTx('+sid+',\''+type+'\')">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="supDetail('+sid+')">رجوع</button>')}
