@@ -317,10 +317,14 @@ function vHome(){var t=[["pos","🛒","كاشير (بيع)","o"],["items","📦"
 /* ---------- استلام فاتورة مورد (ملف) ---------- */
 var INV=null;
 function invPick(){document.getElementById("invf").click()}
-function invLoad(inp){var f=inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){inp.value="";var d;try{d=JSON.parse(r.result)}catch(e){toast("الملف غير صالح");return}
+function invLoad(inp){var f=inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){inp.value="";invText(r.result)};r.readAsText(f)}
+function invPaste(){openModal('<h3>📋 لصق كود فاتورة مورد</h3><div class="s" style="margin-bottom:8px">الصق الكود اللي وصلك في الرسالة هنا، وبعدين اضغط «التالي».</div><textarea id="iv_txt" style="width:100%;min-height:170px;font-family:monospace;font-size:13px;direction:ltr;text-align:left" placeholder="{&quot;type&quot;:&quot;supplier_invoice&quot; ...}"></textarea><div style="height:8px"></div><button class="btn green" onclick="invPasteGo()">التالي</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>')}
+function invPasteGo(){var el=document.getElementById("iv_txt");var t=el?el.value:"";if(!t.trim()){toast("الصق الكود الأول");return}invText(t)}
+function invText(txt){var d;var t=String(txt).replace(/^\uFEFF/,"").trim();var i=t.indexOf("{"),j=t.lastIndexOf("}");if(i>0||j<t.length-1){if(i>-1&&j>i)t=t.slice(i,j+1)}
+ try{d=JSON.parse(t)}catch(e){toast("الكود غير صالح");return}
  if(!d||d.type!=="supplier_invoice"||!Array.isArray(d.lines)||!d.lines.length){toast("ده مش ملف فاتورة مورد");return}
  var ls=[];for(var i=0;i<d.lines.length;i++){var l=d.lines[i];var q=+l.qty,b=+l.buy;if(!l||!l.name||!(q>0)||!(b>=0)||!isFinite(q)||!isFinite(b)){toast("سطر "+(i+1)+" فيه بيانات ناقصة");return}ls.push({code:String(l.code||""),name:String(l.name),qty:q,buy:b,flag:!!l.flag,note:String(l.note||"")})}
- INV={supplier:String(d.supplier||""),date:String(d.date||dayKey(Date.now())),no:String(d.no||""),total:+d.total||0,note:String(d.note||""),lines:ls};invShow()};r.readAsText(f)}
+ INV={supplier:String(d.supplier||""),date:String(d.date||dayKey(Date.now())),no:String(d.no||""),total:+d.total||0,note:String(d.note||""),lines:ls};invShow()}
 function invTokens(n){return nzc(n).split(/[^a-z0-9\u0600-\u06ff]+/).filter(function(t){return t.length>1})}
 function invCands(l){var t=invTokens(l.name);var out=[];S.items.forEach(function(it){var m=l.code&&it.code&&it.code===l.code?100:(nzc(it.name)===nzc(l.name)?99:0);if(!m){var u=invTokens(it.name);var c=0;t.forEach(function(x){if(u.indexOf(x)>-1)c++});if(c>=2&&c>=t.length-1)m=c}if(m)out.push({id:it.id,m:m})});out.sort(function(a,b){return b.m-a.m});return out.slice(0,4)}
 function invShow(){var d=INV;var sups=A("suppliers");var nk=nzc(d.supplier);var selS="new";sups.forEach(function(s){if(nzc(s.name)===nk&&nk)selS=String(s.id)});
@@ -439,7 +443,7 @@ function vTeam(){
   if(!A("employees").length)h+='<div class="empty">لسه مفيش موظفين</div>';
   A("employees").forEach(function(e){var b=empBal(e.id);h+='<div class="item tap" onclick="empDetail('+e.id+')"><div><div class="n">'+esc(e.name)+'</div><div class="s">'+(e.type==="daily"?"يومية ":"شهري ")+fmt(e.salary)+(e.phone?' · '+esc(e.phone):'')+'</div></div><b class="'+(b>0?"low":"")+'">'+(b>0?"له "+fmt(b):b<0?"عليه "+fmt(-b):"0")+'</b></div>'});
   return h+'</div>'}
- h+='<button class="btn" onclick="invPick()">📥 استلام فاتورة مورد (ملف)</button><div style="height:8px"></div><input type="file" id="invf" accept=".json,application/json" style="display:none" onchange="invLoad(this)"><button class="btn green" onclick="editSup(0)">➕ مورد جديد</button><div style="height:10px"></div><div class="card"><h3>الموردين</h3>';
+ h+='<button class="btn" onclick="invPick()">📥 استلام فاتورة مورد (ملف)</button><div style="height:8px"></div><input type="file" id="invf" accept="*/*,.json,.txt,application/json,text/plain" style="display:none" onchange="invLoad(this)"><button class="btn" onclick="invPaste()">📋 لصق كود فاتورة مورد</button><div style="height:8px"></div><button class="btn green" onclick="editSup(0)">➕ مورد جديد</button><div style="height:10px"></div><div class="card"><h3>الموردين</h3>';
  if(!A("suppliers").length)h+='<div class="empty">لسه مفيش موردين</div>';
  A("suppliers").forEach(function(s){var b=supBal(s.id);h+='<div class="item tap" onclick="supDetail('+s.id+')"><div><div class="n">'+esc(s.name)+'</div><div class="s">'+esc(s.items||"")+(s.phone?' · '+esc(s.phone):'')+'</div></div><b class="'+(b>0?"low":"")+'">'+(b>0?"عليك "+fmt(b):b<0?"ليك "+fmt(-b):"0")+'</b></div>'});
  return h+'</div>'}
