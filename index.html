@@ -340,7 +340,7 @@ function invShow(){PEND_PHOTO=null;var d=INV;var sups=A("suppliers");var nk=nzc(
   '<div class="row"><div><label>الكمية</label><input id="iv_q'+i+'" inputmode="decimal" value="'+l.qty+'" oninput="invTot()"></div><div><label>سعر الشراء</label><input id="iv_b'+i+'" inputmode="decimal" value="'+l.buy+'" oninput="invTot()"></div></div>'+
   '<label>يتسجل في المخزن</label><select id="iv_m'+i+'" onchange="invMatchInfo('+i+')"><option value="0"'+(sel?'':' selected')+'>➕ صنف جديد بالاسم ده</option>'+c.map(function(x){var it=item(x.id);return '<option value="'+it.id+'"'+(it.id===sel?' selected':'')+'>يتضاف على: '+esc(it.name)+' (موجود '+fmt(it.qty)+')</option>'}).join("")+'</select><div class="s" id="iv_i'+i+'"></div></div>'});
  h+='</div><div class="card" style="background:#eaf0f5"><div>إجمالي الأسطر المحددة: <b id="iv_t"></b></div><div class="s">المكتوب في الفاتورة: <b>'+money(d.total)+'</b></div><div id="iv_w" class="low"></div></div>'+
- '<div class="card"><h3>📷 صورة الفاتورة (اختياري)</h3><div class="s">تتخزن على جهازك بس، مش بتطلع على النت.</div><input type="file" accept="image/*" onchange="invPhotoPick(this)"><div id="iv_ph"></div></div>'+
+ '<div class="card"><h3>📷 صورة الفاتورة (اختياري)</h3><div class="s">صورة أو PDF (كام سكانر). تتخزن على جهازك بس، مش بتطلع على النت.</div><input type="file" onchange="invPhotoPick(this)"><div id="iv_ph"></div></div>'+
  '<button class="btn green" onclick="invApply()">تطبيق (ضيف للمخزن وسجل عند المورد)</button><div style="height:8px"></div><button class="btn gray" onclick="INV=null;closeModal()">إلغاء</button>';
  openModal(h);d.lines.forEach(function(l,i){invMatchInfo(i)});invTot()}
 function invKey(){var d=INV;return nzc(d.supplier)+"|"+d.no+"|"+r2(d.total)+"|"+d.lines.length}
@@ -379,8 +379,22 @@ function invListHtml(list,showSup){
  return list.map(function(v){var sn=showSup?sup(v.sid):null;var hasP=!!(v.lines&&v.lines.length);
   return '<div class="item tap" onclick="invView('+v.id+')"><div><div class="n">'+(v.no?'فاتورة '+esc(v.no):'فاتورة مورد')+(sn?' · '+esc(sn.name):'')+'</div><div class="s">'+esc(v.date||dayKey(v.ts))+' · '+(v.count||(hasP?v.lines.length:0))+' صنف'+(v.pay==="paid"?' · مدفوعة كاش':' · آجل')+(hasP?'':' · السطور مش محفوظة')+'</div></div><b>'+fmt(v.total)+'</b></div>'}).join('')}
 function shrinkImg(src,mx,cb){var img=new Image();img.onload=function(){var w=img.width,h=img.height;if(w>mx||h>mx){var k=Math.min(mx/w,mx/h);w=Math.round(w*k);h=Math.round(h*k)}var c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(img,0,0,w,h);var d="";try{d=c.toDataURL("image/jpeg",0.78)}catch(e){d=src}cb(d)};img.onerror=function(){cb(src)};img.src=src}
-function invPhotoPick(inp){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){shrinkImg(r.result,1400,function(d){PEND_PHOTO=d;var box=document.getElementById("iv_ph");if(box)box.innerHTML='<img src="'+d+'" style="width:100%;border-radius:10px;margin-top:8px"><div class="s">هتتخزن مع الفاتورة على جهازك</div>'})};r.readAsDataURL(f)}
-function invPhotoSet(iid,inp){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){shrinkImg(r.result,1600,function(d){idbPut("inv_"+iid,d).then(function(){toast("اتخزنت الصورة على جهازك");invView(iid)}).catch(function(){toast("مش قادر أحفظ الصورة")})})};r.readAsDataURL(f)}
+function invFileHandle(f,cb){if(!f)return cb(null);var t=String(f.type||""),n=String(f.name||"");
+ if(t.indexOf("image/")===0){var r=new FileReader();r.onload=function(){shrinkImg(r.result,1600,function(d){cb({k:"img",d:d,n:n})})};r.readAsDataURL(f);return}
+ if(t==="application/pdf"||/\.pdf$/i.test(n)){var r2=new FileReader();r2.onload=function(){cb({k:"pdf",d:r2.result,n:n})};r2.readAsDataURL(f);return}
+ cb(null)}
+function invPhotoPick(inp){var f=inp.files&&inp.files[0];if(!f)return;
+ invFileHandle(f,function(o){if(!o){toast("اختار صورة أو ملف PDF");inp.value="";return}
+  PEND_PHOTO=o;var box=document.getElementById("iv_ph");
+  if(box)box.innerHTML=(o.k==="img"?'<img src="'+o.d+'" style="width:100%;border-radius:10px;margin-top:8px">':'<div class="s" style="margin-top:8px">📄 '+esc(o.n||"PDF")+'</div>')+'<div class="s">هيتخزن مع الفاتورة على جهازك</div>'})}
+function invPhotoSet(iid,inp){var f=inp.files&&inp.files[0];if(!f)return;
+ invFileHandle(f,function(o){if(!o){toast("اختار صورة أو ملف PDF");inp.value="";return}
+  idbPut("inv_"+iid,o).then(function(){toast("اتخزن على جهازك");invView(iid)}).catch(function(){toast("مش قادر أحفظ الملف")})})}
+function invOpenPdf(iid){idbGet("inv_"+iid).then(function(d){if(!d||typeof d==="string"){toast("مفيش PDF متخزن");return}
+ var b64=String(d.d||"").split(",")[1]||"";if(!b64){toast("الملف مش مقروء");return}
+ var bin=atob(b64);var u8=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+ var url=URL.createObjectURL(new Blob([u8],{type:"application/pdf"}));var w=window.open(url,"_blank");
+ if(!w)toast("المتصفح منع فتح الملف");setTimeout(function(){URL.revokeObjectURL(url)},120000)}).catch(function(){toast("مش قادر أفتح الملف")})}
 function invTxRows(v,type){var all=A("supTx").filter(function(x){return x.sid===v.sid&&x.type===type});
  var byId=all.filter(function(x){return x.invId&&x.invId===v.id});if(byId.length)return byId;
  if(type==="buy"){var m=all.filter(function(x){return !x.invId&&r2(x.amount)===r2(v.total)&&v.no&&String(x.note||"").indexOf(v.no)>=0});if(m.length)return m;
@@ -399,13 +413,17 @@ function invView(iid){var v=invOf(iid);if(!v)return;var sn=sup(v.sid);
  }else{
   h+='<div class="card" style="background:#fff7e0"><div class="s">الفاتورة دي اتسجلت قبل التحديث، فسطورها مش محفوظة. الأصناف والكميات اتضافت للمخزن وقت التطبيق.</div><button class="btn" onclick="invAttachLines('+iid+')">📋 لصق كود الفاتورة علشان تتخزن سطورها</button></div>';
  }
- h+='<h3>صورة الفاتورة</h3><div id="iv_pv" class="s">بتحميل...</div><input type="file" accept="image/*" onchange="invPhotoSet('+iid+',this)">';
+ h+='<h3>صورة الفاتورة</h3><div id="iv_pv" class="s">بتحميل...</div><input type="file" onchange="invPhotoSet('+iid+',this)">';
  if(buyRows.length&&payRows.length)h+='<div style="height:8px"></div><button class="btn" onclick="invFixCredit('+iid+')">خليها آجل (أشيل دفعة الكاش من الحساب)</button>';
  if(buyRows.length&&!payRows.length)h+='<div style="height:8px"></div><div class="s">رصيد '+esc(sn?sn.name:"المورد")+' دلوقتي: '+money(supBal(v.sid))+'</div><button class="btn" onclick="invFixPaid('+iid+')">خليها كاش (مدفوعة نقدي)</button>';
  if(!buyRows.length)h+='<div style="height:8px"></div><div class="s">رصيد '+esc(sn?sn.name:"المورد")+' دلوقتي: '+money(supBal(v.sid))+'</div><button class="btn green" onclick="invFixBuy('+iid+')">سجّل '+fmt(v.total)+' على حساب المورد (آجل)</button><div style="height:8px"></div><button class="btn" onclick="invMarkPaid('+iid+')">علّمها مدفوعة كاش (من غير حساب)</button>';
  h+='<div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إغلاق</button>';
  openModal(h);
- idbGet("inv_"+iid).then(function(d){var b=document.getElementById("iv_pv");if(!b)return;b.innerHTML=d?'<img src="'+d+'" style="width:100%;border-radius:10px">':'<div class="s">مفيش صورة متخزنة. اختار صورة من تحت وتتخزن على جهازك بس.</div>'}).catch(function(){var b=document.getElementById("iv_pv");if(b)b.textContent="مفيش صورة"});
+ idbGet("inv_"+iid).then(function(d){var b=document.getElementById("iv_pv");if(!b)return;
+  if(!d){b.innerHTML='<div class="s">مفيش صورة أو PDF متخزن. اختار ملف من تحت ويتخزن على جهازك بس.</div>';return}
+  if(typeof d==="string")d={k:"img",d:d};
+  if(d.k==="pdf")b.innerHTML='<button class="btn" onclick="invOpenPdf('+iid+')">📄 افتح الفاتورة (PDF)</button><div class="s">'+esc(d.n||"ملف PDF")+'</div>';
+  else b.innerHTML='<img src="'+d.d+'" style="width:100%;border-radius:10px">'}).catch(function(){var b=document.getElementById("iv_pv");if(b)b.textContent="مفيش ملف"});
 }
 function invFixCredit(iid){var v=invOf(iid);if(!v)return;var ids=invTxRows(v,"pay").map(function(x){return x.id});if(!ids.length){toast("مفيش دفعة مرتبطة بالفاتورة");return}
  if(!confirm("هشيل دفعة الكاش المرتبطة بالفاتورة دي من حساب المورد، ويبقى "+fmt(v.total)+" آجل عليه. متأكد؟"))return;
