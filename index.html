@@ -401,7 +401,8 @@ function invView(iid){var v=invOf(iid);if(!v)return;var sn=sup(v.sid);
  }
  h+='<h3>صورة الفاتورة</h3><div id="iv_pv" class="s">بتحميل...</div><input type="file" accept="image/*" onchange="invPhotoSet('+iid+',this)">';
  if(buyRows.length&&payRows.length)h+='<div style="height:8px"></div><button class="btn" onclick="invFixCredit('+iid+')">خليها آجل (أشيل دفعة الكاش من الحساب)</button>';
- if(!buyRows.length)h+='<div style="height:8px"></div><div class="s">رصيد '+esc(sn?sn.name:"المورد")+' دلوقتي: '+money(supBal(v.sid))+'</div><button class="btn green" onclick="invFixBuy('+iid+')">سجّل '+fmt(v.total)+' على حساب المورد (آجل)</button>';
+ if(buyRows.length&&!payRows.length)h+='<div style="height:8px"></div><div class="s">رصيد '+esc(sn?sn.name:"المورد")+' دلوقتي: '+money(supBal(v.sid))+'</div><button class="btn" onclick="invFixPaid('+iid+')">خليها كاش (مدفوعة نقدي)</button>';
+ if(!buyRows.length)h+='<div style="height:8px"></div><div class="s">رصيد '+esc(sn?sn.name:"المورد")+' دلوقتي: '+money(supBal(v.sid))+'</div><button class="btn green" onclick="invFixBuy('+iid+')">سجّل '+fmt(v.total)+' على حساب المورد (آجل)</button><div style="height:8px"></div><button class="btn" onclick="invMarkPaid('+iid+')">علّمها مدفوعة كاش (من غير حساب)</button>';
  h+='<div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إغلاق</button>';
  openModal(h);
  idbGet("inv_"+iid).then(function(d){var b=document.getElementById("iv_pv");if(!b)return;b.innerHTML=d?'<img src="'+d+'" style="width:100%;border-radius:10px">':'<div class="s">مفيش صورة متخزنة. اختار صورة من تحت وتتخزن على جهازك بس.</div>'}).catch(function(){var b=document.getElementById("iv_pv");if(b)b.textContent="مفيش صورة"});
@@ -410,6 +411,13 @@ function invFixCredit(iid){var v=invOf(iid);if(!v)return;var ids=invTxRows(v,"pa
  if(!confirm("هشيل دفعة الكاش المرتبطة بالفاتورة دي من حساب المورد، ويبقى "+fmt(v.total)+" آجل عليه. متأكد؟"))return;
  if(!commit(function(){S.supTx=S.supTx.filter(function(x){return ids.indexOf(x.id)<0});v.pay="credit"}))return;
  render();invView(iid);toast("بقت آجل: "+fmt(v.total)+" على حساب المورد")}
+function invFixPaid(iid){var v=invOf(iid);if(!v)return;var nowB=supBal(v.sid);
+ if(!confirm("هسجل الفاتورة دي مدفوعة كاش.\nهيتضاف سطر دفع "+fmt(v.total)+" على حساب المورد.\nالرصيد دلوقتي: "+fmt(nowB)+" → هيبقى: "+fmt(r2(nowB-v.total))+"\nالمخزن مش هيتغير."))return;
+ if(!commit(function(){ens();S.supTx.push({id:id(),sid:v.sid,type:"pay",ts:dateTs(v.date||dayKey(Date.now())),amount:r2(v.total),note:"دفع فاتورة"+(v.no?" رقم "+v.no:""),invId:v.id});v.pay="paid"}))return;
+ render();invView(iid);toast("اتسجلت مدفوعة كاش. رصيد المورد: "+fmt(supBal(v.sid)))}
+function invMarkPaid(iid){var v=invOf(iid);if(!v)return;
+ if(!confirm("هعلّم الفاتورة مدفوعة كاش من غير ما ألمس حساب المورد. متأكد؟"))return;
+ if(!commit(function(){v.pay="paid"}))return;invView(iid);toast("اتعلمت مدفوعة كاش")}
 function invFixBuy(iid){var v=invOf(iid);if(!v)return;
  var nowB=supBal(v.sid);if(!confirm("هسجل "+fmt(v.total)+" مشتريات آجل على حساب المورد. المخزن مش هيتغير.\nالرصيد دلوقتي: "+fmt(nowB)+" → هيبقى: "+fmt(r2(nowB+v.total))+"\nلو المبلغ مسجل بالفعل، اضغط إلغاء."))return;
  if(!commit(function(){ens();S.supTx.push({id:id(),sid:v.sid,type:"buy",ts:dateTs(v.date||dayKey(Date.now())),amount:r2(v.total),note:"فاتورة"+(v.no?" رقم "+v.no:"")+" (تسجيل يدوي)",invId:v.id});v.pay="credit"}))return;
