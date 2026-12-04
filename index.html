@@ -381,7 +381,11 @@ function invListHtml(list,showSup){
 function shrinkImg(src,mx,cb){var img=new Image();img.onload=function(){var w=img.width,h=img.height;if(w>mx||h>mx){var k=Math.min(mx/w,mx/h);w=Math.round(w*k);h=Math.round(h*k)}var c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(img,0,0,w,h);var d="";try{d=c.toDataURL("image/jpeg",0.78)}catch(e){d=src}cb(d)};img.onerror=function(){cb(src)};img.src=src}
 function invPhotoPick(inp){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){shrinkImg(r.result,1400,function(d){PEND_PHOTO=d;var box=document.getElementById("iv_ph");if(box)box.innerHTML='<img src="'+d+'" style="width:100%;border-radius:10px;margin-top:8px"><div class="s">هتتخزن مع الفاتورة على جهازك</div>'})};r.readAsDataURL(f)}
 function invPhotoSet(iid,inp){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){shrinkImg(r.result,1600,function(d){idbPut("inv_"+iid,d).then(function(){toast("اتخزنت الصورة على جهازك");invView(iid)}).catch(function(){toast("مش قادر أحفظ الصورة")})})};r.readAsDataURL(f)}
-function invTxRows(v,type){return A("supTx").filter(function(x){if(x.sid!==v.sid||x.type!==type)return false;if(x.invId)return x.invId===v.id;if(type==="buy"){if(r2(x.amount)!==r2(v.total))return false;if(v.no&&String(x.note||"").indexOf(v.no)<0)return false;return true}return String(x.note||"").indexOf("دفع")===0&&r2(x.amount)===r2(v.total)})}
+function invTxRows(v,type){var all=A("supTx").filter(function(x){return x.sid===v.sid&&x.type===type});
+ var byId=all.filter(function(x){return x.invId&&x.invId===v.id});if(byId.length)return byId;
+ if(type==="buy"){var m=all.filter(function(x){return !x.invId&&r2(x.amount)===r2(v.total)&&v.no&&String(x.note||"").indexOf(v.no)>=0});if(m.length)return m;
+  var d0=dateTs(v.date||dayKey(v.ts));return all.filter(function(x){return !x.invId&&r2(x.amount)===r2(v.total)&&Math.abs((x.ts||0)-d0)<6*86400000})}
+ return all.filter(function(x){return !x.invId&&String(x.note||"").indexOf("دفع")===0&&r2(x.amount)===r2(v.total)})}
 function invView(iid){var v=invOf(iid);if(!v)return;var sn=sup(v.sid);
  var buyRows=invTxRows(v,"buy"),payRows=invTxRows(v,"pay");
  var h='<h3>🧾 '+(v.no?'فاتورة '+esc(v.no):'فاتورة مورد')+'</h3>'+
@@ -397,7 +401,7 @@ function invView(iid){var v=invOf(iid);if(!v)return;var sn=sup(v.sid);
  }
  h+='<h3>صورة الفاتورة</h3><div id="iv_pv" class="s">بتحميل...</div><input type="file" accept="image/*" onchange="invPhotoSet('+iid+',this)">';
  if(buyRows.length&&payRows.length)h+='<div style="height:8px"></div><button class="btn" onclick="invFixCredit('+iid+')">خليها آجل (أشيل دفعة الكاش من الحساب)</button>';
- if(!buyRows.length)h+='<div style="height:8px"></div><button class="btn green" onclick="invFixBuy('+iid+')">سجّل '+fmt(v.total)+' على حساب المورد (آجل)</button>';
+ if(!buyRows.length)h+='<div style="height:8px"></div><div class="s">رصيد '+esc(sn?sn.name:"المورد")+' دلوقتي: '+money(supBal(v.sid))+'</div><button class="btn green" onclick="invFixBuy('+iid+')">سجّل '+fmt(v.total)+' على حساب المورد (آجل)</button>';
  h+='<div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إغلاق</button>';
  openModal(h);
  idbGet("inv_"+iid).then(function(d){var b=document.getElementById("iv_pv");if(!b)return;b.innerHTML=d?'<img src="'+d+'" style="width:100%;border-radius:10px">':'<div class="s">مفيش صورة متخزنة. اختار صورة من تحت وتتخزن على جهازك بس.</div>'}).catch(function(){var b=document.getElementById("iv_pv");if(b)b.textContent="مفيش صورة"});
@@ -407,7 +411,7 @@ function invFixCredit(iid){var v=invOf(iid);if(!v)return;var ids=invTxRows(v,"pa
  if(!commit(function(){S.supTx=S.supTx.filter(function(x){return ids.indexOf(x.id)<0});v.pay="credit"}))return;
  render();invView(iid);toast("بقت آجل: "+fmt(v.total)+" على حساب المورد")}
 function invFixBuy(iid){var v=invOf(iid);if(!v)return;
- if(!confirm("هسجل "+fmt(v.total)+" مشتريات آجل على حساب المورد. المخزن مش هيتغير. متأكد؟"))return;
+ var nowB=supBal(v.sid);if(!confirm("هسجل "+fmt(v.total)+" مشتريات آجل على حساب المورد. المخزن مش هيتغير.\nالرصيد دلوقتي: "+fmt(nowB)+" → هيبقى: "+fmt(r2(nowB+v.total))+"\nلو المبلغ مسجل بالفعل، اضغط إلغاء."))return;
  if(!commit(function(){ens();S.supTx.push({id:id(),sid:v.sid,type:"buy",ts:dateTs(v.date||dayKey(Date.now())),amount:r2(v.total),note:"فاتورة"+(v.no?" رقم "+v.no:"")+" (تسجيل يدوي)",invId:v.id});v.pay="credit"}))return;
  render();invView(iid);toast("اتسجلت على حساب المورد")}
 function invAttachLines(iid){openModal('<h3>📋 سطور الفاتورة</h3><div class="s" style="margin-bottom:8px">الصق كود الفاتورة اللي وصلك. هتتخزن السطور على الفاتورة بس، والمخزن وحساب المورد مش هيتغيروا.</div><textarea id="iv_txt2" style="width:100%;min-height:170px;font-family:monospace;font-size:13px;direction:ltr;text-align:left"></textarea><div style="height:8px"></div><button class="btn green" onclick="invAttachGo('+iid+')">حفظ السطور</button><div style="height:8px"></div><button class="btn gray" onclick="invView('+iid+')">رجوع</button>')}
