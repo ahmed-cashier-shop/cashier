@@ -313,9 +313,57 @@ var expPer="day",teamSec="emp";
 
 function vHome(){var t=[["pos","🛒","كاشير (بيع)","o"],["items","📦","المخزن والأصناف",""],["today","📊","اليوم والأرباح",""],["cust","👥","العملاء",""],["exp","💸","مصروفات",""],["team","🧑‍🔧","موظفين وموردين",""],["more","💾","نسخ احتياطي وتصدير",""]];
  return '<div class="tiles">'+t.map(function(x){return '<button class="tile '+x[3]+'" onclick="go(\''+x[0]+'\')"><b>'+x[1]+'</b>'+x[2]+'</button>'}).join("")+'</div>'}
+
+/* ---------- استلام فاتورة مورد (ملف) ---------- */
+var INV=null;
+function invPick(){document.getElementById("invf").click()}
+function invLoad(inp){var f=inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){inp.value="";var d;try{d=JSON.parse(r.result)}catch(e){toast("الملف غير صالح");return}
+ if(!d||d.type!=="supplier_invoice"||!Array.isArray(d.lines)||!d.lines.length){toast("ده مش ملف فاتورة مورد");return}
+ var ls=[];for(var i=0;i<d.lines.length;i++){var l=d.lines[i];var q=+l.qty,b=+l.buy;if(!l||!l.name||!(q>0)||!(b>=0)||!isFinite(q)||!isFinite(b)){toast("سطر "+(i+1)+" فيه بيانات ناقصة");return}ls.push({code:String(l.code||""),name:String(l.name),qty:q,buy:b,flag:!!l.flag,note:String(l.note||"")})}
+ INV={supplier:String(d.supplier||""),date:String(d.date||dayKey(Date.now())),no:String(d.no||""),total:+d.total||0,note:String(d.note||""),lines:ls};invShow()};r.readAsText(f)}
+function invTokens(n){return nzc(n).split(/[^a-z0-9\u0600-\u06ff]+/).filter(function(t){return t.length>1})}
+function invCands(l){var t=invTokens(l.name);var out=[];S.items.forEach(function(it){var m=l.code&&it.code&&it.code===l.code?100:(nzc(it.name)===nzc(l.name)?99:0);if(!m){var u=invTokens(it.name);var c=0;t.forEach(function(x){if(u.indexOf(x)>-1)c++});if(c>=2&&c>=t.length-1)m=c}if(m)out.push({id:it.id,m:m})});out.sort(function(a,b){return b.m-a.m});return out.slice(0,4)}
+function invShow(){var d=INV;var sups=A("suppliers");var nk=nzc(d.supplier);var selS="new";sups.forEach(function(s){if(nzc(s.name)===nk&&nk)selS=String(s.id)});
+ var dup=A("invs").some(function(v){return v.key===invKey()});
+ var h='<h3>📥 استلام فاتورة مورد</h3><div class="s" style="margin-bottom:8px">راجع كل حاجة. لحد ما تضغط «تطبيق» مفيش حاجة بتتغير.</div>'+(dup?'<div class="card" style="background:#fbe3e0;color:#8e1d12"><b>⚠️ الفاتورة دي اتسجلت قبل كده.</b> لو طبقتها تاني الكميات هتتضاف مرتين.</div>':'')+
+ '<label>المورد</label><select id="iv_sup" onchange="document.getElementById(\'iv_new\').style.display=this.value===\'new\'?\'block\':\'none\'">'+sups.map(function(s){return '<option value="'+s.id+'"'+(String(s.id)===selS?' selected':'')+'>'+esc(s.name)+'</option>'}).join("")+'<option value="new"'+(selS==="new"?' selected':'')+'>➕ مورد جديد</option></select><input id="iv_new" placeholder="اسم المورد الجديد" value="'+esc(d.supplier)+'" style="display:'+(selS==="new"?'block':'none')+'">'+
+ '<div class="row"><div><label>تاريخ الفاتورة</label><input id="iv_date" type="date" value="'+esc(d.date)+'"></div><div><label>رقم الفاتورة</label><input id="iv_no" value="'+esc(d.no)+'"></div></div>'+
+ '<label>طريقة الحساب</label><select id="iv_pay"><option value="credit">آجل (يتسجل عليك للمورد)</option><option value="paid">اتدفعت كاش (من غير دين)</option></select>'+(d.note?'<div class="s">'+esc(d.note)+'</div>':'')+
+ '<div style="height:8px"></div><div id="iv_lines">';
+ d.lines.forEach(function(l,i){var c=invCands(l);var sel=(c.length&&c[0].m>=99)?c[0].id:0;
+  h+='<div class="cart" style="'+(l.flag?'border-color:#e0a030;background:#fffaf0':'')+'"><div class="row" style="margin-bottom:4px"><label style="flex:0 0 auto"><input type="checkbox" id="iv_on'+i+'" checked style="width:auto;margin:0 6px" onchange="invTot()"> سطر '+(i+1)+(l.code?' · كود '+esc(l.code):'')+'</label>'+(l.flag?'<span class="tag">راجع الاسم</span>':'')+'</div>'+
+  '<input id="iv_n'+i+'" value="'+esc(l.name)+'">'+
+  '<div class="row"><div><label>الكمية</label><input id="iv_q'+i+'" inputmode="decimal" value="'+l.qty+'" oninput="invTot()"></div><div><label>سعر الشراء</label><input id="iv_b'+i+'" inputmode="decimal" value="'+l.buy+'" oninput="invTot()"></div></div>'+
+  '<label>يتسجل في المخزن</label><select id="iv_m'+i+'" onchange="invMatchInfo('+i+')"><option value="0"'+(sel?'':' selected')+'>➕ صنف جديد بالاسم ده</option>'+c.map(function(x){var it=item(x.id);return '<option value="'+it.id+'"'+(it.id===sel?' selected':'')+'>يتضاف على: '+esc(it.name)+' (موجود '+fmt(it.qty)+')</option>'}).join("")+'</select><div class="s" id="iv_i'+i+'"></div></div>'});
+ h+='</div><div class="card" style="background:#eaf0f5"><div>إجمالي الأسطر المحددة: <b id="iv_t"></b></div><div class="s">المكتوب في الفاتورة: <b>'+money(d.total)+'</b></div><div id="iv_w" class="low"></div></div>'+
+ '<button class="btn green" onclick="invApply()">تطبيق (ضيف للمخزن وسجل عند المورد)</button><div style="height:8px"></div><button class="btn gray" onclick="INV=null;closeModal()">إلغاء</button>';
+ openModal(h);d.lines.forEach(function(l,i){invMatchInfo(i)});invTot()}
+function invKey(){var d=INV;return nzc(d.supplier)+"|"+d.no+"|"+r2(d.total)+"|"+d.lines.length}
+function invMatchInfo(i){var el=document.getElementById("iv_i"+i);if(!el)return;var m=+document.getElementById("iv_m"+i).value;var b=num(document.getElementById("iv_b"+i).value);
+ if(!m){el.textContent="هيتعمل صنف جديد (سعر البيع فاضي تكتبه بعدين)";return}var it=item(m);var t="الشراء من "+fmt(it.buy)+" لـ "+fmt(b);if(it.sell>0&&b>it.sell)t+=" ⚠️ أعلى من سعر البيع الحالي ("+fmt(it.sell)+")";el.textContent=t}
+function invTot(){var d=INV,t=0;d.lines.forEach(function(l,i){var on=document.getElementById("iv_on"+i);if(!on||!on.checked)return;t+=num(document.getElementById("iv_q"+i).value)*num(document.getElementById("iv_b"+i).value)});t=r2(t);
+ document.getElementById("iv_t").textContent=money(t);document.getElementById("iv_w").textContent=(d.total>0&&Math.abs(t-d.total)>0.5)?"⚠️ الإجمالي مختلف عن الفاتورة بـ "+fmt(Math.abs(t-d.total))+" ج. راجع الأسطر.":"";d.lines.forEach(function(l,i){invMatchInfo(i)})}
+function invApply(){var d=INV;var rows=[];
+ for(var i=0;i<d.lines.length;i++){var on=document.getElementById("iv_on"+i);if(!on||!on.checked)continue;var n=document.getElementById("iv_n"+i).value.trim();var q=num(document.getElementById("iv_q"+i).value),b=num(document.getElementById("iv_b"+i).value);var m=+document.getElementById("iv_m"+i).value;
+  if(!n||!(q>0)||!(b>=0)){toast("سطر "+(i+1)+": راجع الاسم والكمية والسعر");return}rows.push({n:n,q:q,b:b,m:m,code:d.lines[i].code})}
+ if(!rows.length){toast("مفيش أسطر متحددة");return}
+ var supSel=document.getElementById("iv_sup").value;var newName=document.getElementById("iv_new").value.trim();if(supSel==="new"&&!newName){toast("اكتب اسم المورد");return}
+ var dt=document.getElementById("iv_date").value;if(!/^\d{4}-\d{2}-\d{2}$/.test(dt)){toast("اكتب تاريخ صحيح");return}
+ var no=document.getElementById("iv_no").value.trim();var pay=document.getElementById("iv_pay").value;var total=r2(rows.reduce(function(a,r){return a+r.q*r.b},0));
+ var sname=supSel==="new"?newName:sup(+supSel).name;
+ var nNew=rows.filter(function(r){return !r.m}).length;
+ if(!confirm("تطبيق الفاتورة؟\nالمورد: "+sname+"\nالتاريخ: "+dt+"\nالأصناف: "+rows.length+" ("+(rows.length-nNew)+" موجود + "+nNew+" جديد)\nالإجمالي: "+fmt(total)+" ج.م\n"+(pay==="credit"?"آجل على المحل":"مدفوعة كاش")))return;
+ var res=commit(function(){ens();if(!S.invs)S.invs=[];
+  var sid;if(supSel==="new"){sid=id();S.suppliers.push({id:sid,name:newName,phone:"",items:"",note:""})}else sid=+supSel;
+  rows.forEach(function(r){if(r.m){var it=item(r.m);it.qty=r2(it.qty+r.q);it.buy=r.b;if(r.code&&!it.code)it.code=r.code}else{S.items.push({id:id(),name:r.n,buy:r.b,sell:0,qty:r.q,cat:autoCat(r.n),code:r.code||""})}});
+  var note="فاتورة"+(no?" رقم "+no:"")+" · "+rows.length+" صنف";var ts=dateTs(dt);var tx={id:id(),sid:sid,type:"buy",ts:ts,amount:total,note:note};S.supTx.push(tx);
+  if(pay==="paid")S.supTx.push({id:id(),sid:sid,type:"pay",ts:ts,amount:total,note:"دفع فاتورة"+(no?" رقم "+no:"")});
+  S.invs.push({id:id(),ts:Date.now(),sid:sid,date:dt,no:no,total:total,count:rows.length,key:invKey()})});
+ if(!res)return;INV=null;closeModal();teamSec="sup";render();toast("تم تسجيل الفاتورة وإضافة الأصناف للمخزن")}
+
 /* ---------- أقسام الأصناف ---------- */
 var DEFCATS=["سخانات", "خلاطات", "كبة", "كاتل", "غسالة عادية", "غسالة أوتوماتيك", "مراوح", "بوتجاز", "تلاجات وتكييف", "مكواة", "إضاءة", "كابلات وأسلاك", "فيش ومشترك", "مفاتيح وبرايز", "قواطع", "مكثفات", "موتورات", "أخرى"];
-var CATRULES=[["موتورات", "^ماتور(?!.*(مروحه|خلاط))|استارتر|طرمبه"], ["مفاتيح وبرايز", "^(لقمه|بريزه|سداده|شاسيه)|^وش(?!.*(مروحه|ماتور|كفر))"], ["تلاجات وتكييف", "تلاجه|فريون|اوفرلوت|راليه|فريزر|تكييف|ترموستات.*طرف"], ["سخانات", "سخان|تكنو|يونيفرسال|اوليمك|اولبيمك|رداخ|هيتر|فواني|طبق.*لتر|شاحن"], ["كاتل", "كاتل|كنكه"], ["بوتجاز", "بوتجاز|اكره|كوشه|كلبش انبوبه|مفصلات|اكور"], ["مكواة", "مكواه"], ["غسالة أوتوماتيك", "غساله.*(اتوماتيك|اوتوماتيك)|^سير اتوماتيك"], ["غسالة عادية", "غساله|قفيز|كاوتشه صرف|سوسته صرف|^سير \\d|^سير 14|^سير \\d+ صيني|خرطوم.*صرف|بلف شحن|فلتر ايطالي"], ["مراوح", "مروحه|ريشه|شداد|قنش|صموله|صموله|^بودي مروحه|^هوك|دراع حركه|مسمار رقبه|^وش مروحه"], ["خلاطات", "خلاط|شربون|^اولسيه"], ["كبة", "كبه|سفشق|شفشق|سفنتق|مطحنه|توابل|^(كاس|سكينه|جلده|ترس|قلب|كوبلن|جوكر|حله|طقم|بودي|درابوكس|جوان شفشق|ودن|بنز)|تورنيدو|تورنادو|^طقم"], ["مكثفات", "مكثف"], ["قواطع", "اتوماتيك|مفتاح اتوماتيك|بروتكتور"], ["فيش ومشترك", "مشترك|فيشه|منظم"], ["إضاءة", "لمبه|نيون|ليد|اسبوط|كشاف|ترنس|تراك|بكره|عود|دويل"], ["كابلات وأسلاك", "كابل|سلك|لفه|خرطوم|دكت|متر"], ["مفاتيح وبرايز", "مفتاح|بريزه|لوحه|علبه|بواط|اب داون|اب داون|صاحبه|جرس|ضاغط|كمثري|كاس|يد فكتوريا|وش"], ["موتورات", "ماتور|استارتر|طرمبه"]];
+var CATRULES=[["موتورات", "^ماتور(?!.*(مروحه|خلاط))|^موتور|استارتر|طرمبه"], ["مفاتيح وبرايز", "^(لقمه|بريزه|سداده|شاسيه)|^وش(?!.*(مروحه|ماتور|كفر))"], ["تلاجات وتكييف", "تلاجه|فريون|اوفرلوت|راليه|فريزر|تكييف|ترموستات.*طرف"], ["سخانات", "سخان|تكنو|يونيفرسال|اوليمك|اولبيمك|رداخ|هيتر|فواني|طبق.*لتر|شاحن"], ["كاتل", "كاتل|كنكه"], ["بوتجاز", "بوتجاز|اكره|كوشه|كلبش انبوبه|مفصلات|اكور"], ["مكواة", "مكواه"], ["غسالة أوتوماتيك", "غساله.*(اتوماتيك|اوتوماتيك)|^سير اتوماتيك"], ["غسالة عادية", "غساله|قفيز|كاوتشه صرف|سوسته صرف|^سير \\d|^سير 14|^سير \\d+ صيني|خرطوم.*صرف|بلف شحن|فلتر ايطالي"], ["مراوح", "مروحه|ريشه|شداد|قنش|صموله|صموله|^بودي مروحه|^هوك|دراع حركه|مسمار رقبه|^وش مروحه"], ["خلاطات", "خلاط|شربون|^اولسيه"], ["كبة", "كبه|سفشق|شفشق|سفنتق|مطحنه|توابل|^(كاس|سكينه|جلده|ترس|قلب|كوبلن|جوكر|حله|طقم|بودي|درابوكس|جوان شفشق|ودن|بنز)|تورنيدو|تورنادو|^طقم"], ["مكثفات", "مكثف"], ["قواطع", "اتوماتيك|مفتاح اتوماتيك|بروتكتور"], ["فيش ومشترك", "مشترك|فيشه|منظم"], ["إضاءة", "لمبه|نيون|ليد|اسبوط|كشاف|ترنس|تراك|بكره|عود|دويل"], ["كابلات وأسلاك", "كابل|سلك|لفه|خرطوم|دكت|متر"], ["مفاتيح وبرايز", "مفتاح|بريزه|لوحه|علبه|بواط|اب داون|اب داون|صاحبه|جرس|ضاغط|كمثري|كاس|يد فكتوريا|وش"], ["موتورات", "ماتور|استارتر|طرمبه"]];
 var icat="",pcat="";
 function nzc(s){s=String(s==null?"":s).replace(/[٠-٩]/g,function(d){return "٠١٢٣٤٥٦٧٨٩".indexOf(d)}).replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/ؤ/g,"و");return s.replace(/\s+/g," ").trim().toLowerCase()}
 function autoCat(name){var n=nzc(name);for(var i=0;i<CATRULES.length;i++){try{if(new RegExp(CATRULES[i][1]).test(n))return CATRULES[i][0]}catch(e){}}return "أخرى"}
@@ -330,7 +378,7 @@ function catChips(cur,setter){var all=catList();var cnt={};S.items.forEach(funct
  return h+'</div>'}
 function setIcat(c){icat=c;render()}
 function setPcat(c){pcat=c;render()}
-function addCat(){var n=prompt("اسم القسم الجديد");if(!n)return;n=n.trim();if(!n)return;if(catList().indexOf(n)>-1){toast("القسم موجود");return}if(!commit(function(){S.cats.push(n)}))return;render();toast("تم إضافة القسم")}
+function addCat(){var n=prompt("اسم القسم الجديد");if(!n)return;n=n.trim();if(!n)return;if(catList().indexOf(n)>-1){toast("القسم موجود");return}if(!commit(function(){if(!S.cats)S.cats=DEFCATS.slice();S.cats.push(n)}))return;render();toast("تم إضافة القسم")}
 function catSelect(cur){return '<label>القسم</label><select id="f_cat">'+catList().map(function(c){return '<option value="'+esc(c)+'"'+(c===cur?' selected':'')+'>'+esc(c)+'</option>'}).join("")+'</select>'}
 function staffFile(){var its=S.items.filter(function(i){return i.sell>0}).map(function(i){return {n:i.name,c:catOf(i),s:i.sell,q:i.qty}});return JSON.stringify({v:1,t:Date.now(),shop:S.settings.shop||"",items:its})}
 function shareStaff(){var txt=staffFile();var fn="prices-"+dayKey(Date.now())+".json";
@@ -338,7 +386,7 @@ function shareStaff(){var txt=staffFile();var fn="prices-"+dayKey(Date.now())+".
  dl(fn,txt,"application/json");toast("اتحفظ الملف. ابعته للموظف واتساب")}
 
 function A(k){return S[k]||[]}
-function ens(){if(!S.expenses)S.expenses=[];if(!S.employees)S.employees=[];if(!S.empEarn)S.empEarn=[];if(!S.suppliers)S.suppliers=[];if(!S.supTx)S.supTx=[]}
+function ens(){if(!S.invs)S.invs=[];if(!S.expenses)S.expenses=[];if(!S.employees)S.employees=[];if(!S.empEarn)S.empEarn=[];if(!S.suppliers)S.suppliers=[];if(!S.supTx)S.supTx=[]}
 function dateTs(v){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||"");if(!m)return Date.now();return new Date(+m[1],+m[2]-1,+m[3],12,0,0).getTime()}
 function inPer(ts,per){var n=Date.now();return per==="day"?dayKey(ts)===dayKey(n):dayKey(ts).slice(0,7)===dayKey(n).slice(0,7)}
 function expSum(per,forProfit){return A("expenses").filter(function(e){return inPer(e.ts,per)&&!(forProfit&&e.cat==="بضاعة")}).reduce(function(a,e){return a+e.amount},0)}
@@ -375,7 +423,7 @@ function vTeam(){
   if(!A("employees").length)h+='<div class="empty">لسه مفيش موظفين</div>';
   A("employees").forEach(function(e){var b=empBal(e.id);h+='<div class="item tap" onclick="empDetail('+e.id+')"><div><div class="n">'+esc(e.name)+'</div><div class="s">'+(e.type==="daily"?"يومية ":"شهري ")+fmt(e.salary)+(e.phone?' · '+esc(e.phone):'')+'</div></div><b class="'+(b>0?"low":"")+'">'+(b>0?"له "+fmt(b):b<0?"عليه "+fmt(-b):"0")+'</b></div>'});
   return h+'</div>'}
- h+='<button class="btn green" onclick="editSup(0)">➕ مورد جديد</button><div style="height:10px"></div><div class="card"><h3>الموردين</h3>';
+ h+='<button class="btn" onclick="invPick()">📥 استلام فاتورة مورد (ملف)</button><div style="height:8px"></div><input type="file" id="invf" accept=".json,application/json" style="display:none" onchange="invLoad(this)"><button class="btn green" onclick="editSup(0)">➕ مورد جديد</button><div style="height:10px"></div><div class="card"><h3>الموردين</h3>';
  if(!A("suppliers").length)h+='<div class="empty">لسه مفيش موردين</div>';
  A("suppliers").forEach(function(s){var b=supBal(s.id);h+='<div class="item tap" onclick="supDetail('+s.id+')"><div><div class="n">'+esc(s.name)+'</div><div class="s">'+esc(s.items||"")+(s.phone?' · '+esc(s.phone):'')+'</div></div><b class="'+(b>0?"low":"")+'">'+(b>0?"عليك "+fmt(b):b<0?"ليك "+fmt(-b):"0")+'</b></div>'});
  return h+'</div>'}
