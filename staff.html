@@ -41,12 +41,14 @@ try{D=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){D=null}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function fmt(n){n=Math.round(n*100)/100;return n.toLocaleString("en-US",{maximumFractionDigits:2})}
 function nz(s){return String(s==null?"":s).replace(/[٠-٩]/g,function(d){return "٠١٢٣٤٥٦٧٨٩".indexOf(d)}).replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").toLowerCase()}
-function imp(inp){var f=inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var d=JSON.parse(r.result);if(!d||!Array.isArray(d.items))throw 0;
+function applyText(txt){try{var d=JSON.parse(String(txt).trim());if(!d||!Array.isArray(d.items))throw 0;
  var clean={v:1,t:d.t||Date.now(),shop:String(d.shop||""),items:d.items.map(function(i){return {n:String(i.n),c:String(i.c||"أخرى"),s:+i.s||0,q:+i.q||0}})};
- localStorage.setItem(KEY,JSON.stringify(clean));D=clean;cat="";q="";render();alert("تم تحديث الأسعار ("+clean.items.length+" صنف)")}catch(e){alert("الملف غير صالح. اطلب من صاحب المحل يبعت الملف تاني.")}inp.value=""};r.readAsText(f)}
+ localStorage.setItem(KEY,JSON.stringify(clean));D=clean;cat="";q="";render();alert("تم تحديث الأسعار ("+clean.items.length+" صنف)")}catch(e){alert("الملف أو الكود غير صالح. اطلب من صاحب المحل يبعته تاني.")}}
+function imp(inp){var f=inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){applyText(r.result);inp.value=""};r.readAsText(f)}
+function impPaste(){var t=document.getElementById("pst").value;if(!t.trim()){alert("الصق الكود الأول");return}applyText(t)}
 function setCat(c){cat=c;render()}
 function render(){var a=document.getElementById("app");
- var btn='<div class="card"><button class="btn" onclick="document.getElementById(\'imp\').click()">'+(D?'📥 تحديث الأسعار من ملف جديد':'📥 فتح ملف الأسعار')+'</button>'+(D?'':'<p class="s" style="margin:8px 0 0">افتح الملف اللي صاحب المحل بعته على واتساب (قايمة الأسعار) من هنا.</p>')+'</div>';
+ var btn='<div class="card"><button class="btn" onclick="document.getElementById(\'imp\').click()">'+(D?'📥 تحديث الأسعار من ملف جديد':'📥 فتح ملف الأسعار')+'</button>'+(D?'':'<p class="s" style="margin:8px 0 0">افتح الملف اللي صاحب المحل بعته على واتساب (قايمة الأسعار) من هنا.</p>')+'<div style="height:10px"></div><label class="s">أو الصق الكود اللي اتبعتلك في رسالة:</label><textarea id="pst" rows="3" style="width:100%;padding:10px;border:1px solid #b9c4cf;border-radius:4px;font-family:inherit"></textarea><button class="sm" style="margin-top:6px" onclick="impPaste()">لصق الكود</button></div>';
  if(!D){a.innerHTML=btn;document.getElementById("upd").textContent="";return}
  var d=new Date(D.t);document.getElementById("upd").textContent="آخر تحديث: "+d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);
  var cn={},order=[];D.items.forEach(function(i){if(!cn[i.c]){cn[i.c]=0;order.push(i.c)}cn[i.c]++});
