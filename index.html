@@ -387,7 +387,8 @@ function catSelect(cur){return '<label>القسم</label><select id="f_cat">'+ca
 function staffFile(){var its=S.items.filter(function(i){return i.sell>0}).map(function(i){return {n:i.name,c:catOf(i),s:i.sell,q:i.qty}});return JSON.stringify({v:1,t:Date.now(),shop:S.settings.shop||"",items:its})}
 function shareStaff(){var n=S.items.filter(function(i){return i.sell>0}).length;
  openModal('<h3>👷 قايمة الأسعار للموظف</h3><p style="margin:0 0 8px">جاهز <b>'+n+'</b> صنف (الاسم والسعر والكمية بس، من غير سعر الشراء). اختار طريقة الإرسال:</p>'+
- '<button class="btn green" onclick="staffDoShare()">📤 مشاركة (واتساب)</button><div style="height:8px"></div>'+
+ '<button class="btn green" onclick="staffDoLink()">🔗 لينك جاهز (الموظف يدوس عليه)</button><div style="height:8px"></div>'+
+ '<button class="btn" onclick="staffDoShare()">📤 مشاركة (واتساب)</button><div style="height:8px"></div>'+
  '<button class="btn" onclick="staffDoDownload()">⬇️ تحميل كملف</button><div style="height:8px"></div>'+
  '<button class="btn" onclick="staffDoCopy()">📋 نسخ الكود (يتبعت رسالة)</button>'+
  '<div id="stf_msg" class="card" style="margin-top:10px;background:#eaf0f5;display:none"></div><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إغلاق</button>')}
@@ -401,10 +402,41 @@ function staffDoShare(){var txt=staffFile();var fn=staffFn();var f;try{f=new Fil
  navigator.share(data).then(function(){stfMsg("تمت المشاركة ✅")}).catch(function(e){if(e&&e.name==="AbortError")stfMsg("اتلغت المشاركة. ممكن تحاول تاني أو تستخدم «تحميل كملف».",true);else stfMsg("المشاركة فشلت. اضغط «تحميل كملف» أو «نسخ الكود».",true)})}
 function staffDoDownload(){try{dl(staffFn(),staffFile(),"application/json");stfMsg("الملف اتحمل في تحميلات التليفون (Downloads) باسم "+staffFn()+". افتح واتساب وابعته للموظف كملف (مستند). الموظف يفتح برنامجه ويختار الملف ده.")}catch(e){stfMsg("التحميل فشل. جرب «نسخ الكود».",true)}}
 function stfBox(t){stfMsg("النسخ التلقائي فشل. اضغط جوه المربع، حدد الكل وانسخ بإيدك، أو استخدم «تحميل كملف».",true);var e=document.getElementById("stf_msg");if(e){var ta=document.createElement("textarea");ta.readOnly=true;ta.rows=4;ta.value=t;ta.style.cssText="width:100%;margin-top:8px;direction:ltr;font-size:12px";ta.onfocus=function(){ta.select()};e.appendChild(ta)}}
-function staffDoCopy(){var t=staffFile();var ok=function(){stfMsg("اتنسخ الكود ✅ ابعته للموظف في رسالة واتساب. الموظف ينسخ الرسالة ويلصقها في برنامجه (خانة «لصق الكود»).")};
+function staffDoCopy(){staffPack().then(function(code){stfCopyCode(code)}).catch(function(){stfCopyCode(staffFile())})}
+function stfCopyCode(t){var ok=function(){stfMsg("اتنسخ الكود ✅ ابعته للموظف في رسالة واتساب. الموظف ينسخ الرسالة ويلصقها في برنامجه (خانة «لصق الكود»).")};
  var fb=function(){try{var ta=document.createElement("textarea");ta.value=t;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.focus();ta.select();var r=document.execCommand("copy");ta.remove();if(r)ok();else stfBox(t)}catch(e){stfBox(t)}};
  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok).catch(fb);else fb()}
 
+function b64uEnc(u8){var s="",i;for(i=0;i<u8.length;i++)s+=String.fromCharCode(u8[i]);return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
+function defRaw(txt){if(typeof CompressionStream==="undefined")return Promise.reject(new Error("nocompress"));
+ var cs=new CompressionStream("deflate-raw");var w=cs.writable.getWriter();w.write(new TextEncoder().encode(txt));w.close();
+ return new Response(cs.readable).arrayBuffer().then(function(ab){return new Uint8Array(ab)})}
+function staffPack(){return defRaw(staffFile()).then(function(u8){return b64uEnc(u8)})}
+var STAFF_URL="https://ahmed-cashier-shop.github.io/cashier/staff.html";
+var LINK_CHUNK=1500;
+function staffLinks(code){var base=STAFF_URL+"#",out=[];
+ if((base+"d="+code).length<=LINK_CHUNK+40){out.push(base+"d="+code);return out}
+ var n=Math.ceil(code.length/LINK_CHUNK),per=Math.ceil(code.length/n),gid="";
+ for(var i=0;i<5;i++)gid+=("0123456789abcdefghijklmnopqrstuvwxyz")[Math.floor(Math.random()*36)];
+ for(var k=0;k<n;k++)out.push(base+"c="+(k+1)+"."+n+"."+gid+"."+code.slice(k*per,(k+1)*per));
+ return out}
+function stfShowLinks(links){
+ var msg=links.length===1?links[0]:links.join("\n");
+ var e=document.getElementById("stf_msg");if(!e){toast("مش قادر يعرض اللينك");return}
+ e.style.display="block";e.style.color="#17703d";
+ e.innerHTML=(links.length===1?'<b>لينك واحد جاهز.</b> ابعته للموظف وهو يدوس عليه مرة واحدة.':
+  '<b>'+links.length+' لينكات.</b> ابعته كلهم في رسالة واحدة. الموظف يدوس على كل لينك مرة، والبرنامج هيجمعهم لوحده ويقول له خلص ولا لأ.')
+  +'<div style="height:8px"></div><textarea id="stf_links" readonly rows="6" style="width:100%;direction:ltr;font-size:11px;font-family:monospace">'+esc(msg)+'</textarea>'
+  +'<div style="height:6px"></div><button class="btn green" onclick="stfCopyLinks()">📋 نسخ اللينكات</button><div style="height:6px"></div><button class="btn" onclick="stfShareLinks()">📤 مشاركة على واتساب</button>'
+  +'<div class="s" style="margin-top:6px">ملحوظة: البيانات جوه اللينك نفسه، مش مرفوعة على أي سيرفر.</div>'}
+function stfLinkMsg(){var t=document.getElementById("stf_links");return t?t.value:""}
+function stfCopyLinks(){var t=stfLinkMsg();if(!t)return;var ok=function(){stfMsg("اتنسخوا ✅ ابعتهم للموظف في رسالة واحدة.")};
+ var fb=function(){var ta=document.getElementById("stf_links");if(ta){ta.focus();ta.select();try{document.execCommand("copy");ok()}catch(e){stfMsg("النسخ التلقائي فشل. اضغط جوه المربع وانسخ بإيدك.",true)}}};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok).catch(fb);else fb()}
+function stfShareLinks(){var t=stfLinkMsg();if(!t)return;
+ if(navigator.share){navigator.share({text:t}).then(function(){stfMsg("اتفتحت المشاركة ✅")}).catch(function(){stfMsg("المشاركة اتلغت. اضغط «نسخ اللينكات».",true)})}
+ else stfMsg("المشاركة مش شغالة هنا. اضغط «نسخ اللينكات».",true)}
+function staffDoLink(){stfMsg("جاري تجهيز اللينك...");staffPack().then(function(code){stfShowLinks(staffLinks(code))}).catch(function(){stfMsg("التليفون ده مش بيدعم ضغط اللينك. استخدم «نسخ الكود» أو الملف.",true)})}
 function A(k){return S[k]||[]}
 function ens(){if(!S.invs)S.invs=[];if(!S.expenses)S.expenses=[];if(!S.employees)S.employees=[];if(!S.empEarn)S.empEarn=[];if(!S.suppliers)S.suppliers=[];if(!S.supTx)S.supTx=[]}
 function dateTs(v){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||"");if(!m)return Date.now();return new Date(+m[1],+m[2]-1,+m[3],12,0,0).getTime()}
