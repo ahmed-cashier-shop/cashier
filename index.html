@@ -91,7 +91,7 @@ function load(){var raw=null;try{raw=localStorage.getItem(KEY)}catch(e){LOADWARN
   LOADWARN="corrupt";try{localStorage.setItem(KEY+"_corrupt_"+Date.now(),raw)}catch(e){}}
  return {items:[],customers:[],sales:[],payments:[],seq:1,lastBackup:0,settings:{shop:"",low:3}}}
 var SAVEFAIL=false;
-var nop=false;
+var nop=false,lowOnly=false;
 function nkey(s){return String(s).replace(/\s+/g," ").trim().toLowerCase()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));if(localStorage.getItem(KEY)===null)throw 0;SAVEFAIL=false;return true}catch(e){SAVEFAIL=true;return false}}
 function commit(fn){var snap=JSON.stringify(S);fn();if(save())return true;S=JSON.parse(snap);render();saveFailModal();return false}
@@ -211,15 +211,23 @@ function vTodayBase(){
 
 function vToday(){return dashExp()+vTodayBase()}
 
+/* ---------- تنبيه الأصناف اللي قربت تخلص ---------- */
+function lastThu(){var d=new Date();d.setHours(0,0,0,0);var w=d.getDay();d.setDate(d.getDate()-((w-4+7)%7));return dayKey(d.getTime())}
+function lowItems(){var low=S.settings.low;return S.items.filter(function(i){return i.qty<=low}).slice().sort(function(a,b){return (a.qty-b.qty)||(a.name>b.name?1:-1)})}
+function lowAlert(){var k=lastThu();if(S.lowDismiss===k)return '';var n=lowItems().length;if(!n)return '';
+ return '<div class="card" style="background:#fff4e0;border:1px solid #e0a030"><h3>⚠️ أصناف محتاجة تنزيل كمية ('+n+')</h3><div class="s" style="margin-bottom:8px">دي الأصناف اللي وصلت لحد التنبيه ('+fmt(S.settings.low)+' أو أقل). راجعها قبل ما تخلص. التنبيه بييجي كل خميس ويفضل ظاهر لحد ما تخفيه.</div><button class="btn" style="background:#c98a00" onclick="showLow()">اعرض الأصناف ('+n+')</button><div style="height:8px"></div><button class="btn gray" onclick="dismissLow()">إخفاء الأسبوع ده</button></div>'}
+function dismissLow(){if(!commit(function(){S.lowDismiss=lastThu()}))return;render();toast("اتخفت لحد خميس الجاي")}
+function showLow(){lowOnly=true;nop=false;tab="items";render();window.scrollTo(0,0)}
+
 /* ---------- الأصناف ---------- */
 function vItems(){
- var low=S.settings.low;var nopN=S.items.filter(function(i){return !(i.sell>0)}).length;var list=S.items.filter(function(i){return (!icat||catOf(i)===icat)&&(!nop||!(i.sell>0))&&(!itemSearch||i.name.toLowerCase().indexOf(itemSearch.toLowerCase())>-1)});
+ var low=S.settings.low;var nopN=S.items.filter(function(i){return !(i.sell>0)}).length;var lowN=S.items.filter(function(i){return i.qty<=low}).length;var list=S.items.filter(function(i){return (!icat||catOf(i)===icat)&&(!nop||!(i.sell>0))&&(!lowOnly||i.qty<=low)&&(!itemSearch||i.name.toLowerCase().indexOf(itemSearch.toLowerCase())>-1)});if(lowOnly)list=list.slice().sort(function(a,b){return (a.qty-b.qty)||(a.name>b.name?1:-1)});
  var h='<button class="fab" onclick="editItem()" aria-label="إضافة صنف">+</button>';
  var dg=dupeGroups(),ng=nearGroups();if(dg.length||ng.length)h+='<button class="btn" style="background:#c98a00;margin-bottom:8px" onclick="openDupes()">🔁 أصناف مكررة ('+dg.length+' مجموعة'+(ng.length?' · و '+ng.length+' أسماء قريبة':'')+') - اضغط للتجميع</button>';
- h+='<div class="chips"><button class="'+(nop?'':'on')+'" onclick="nop=false;render()">الكل ('+S.items.length+')</button><button class="'+(nop?'on':'')+'" onclick="nop=true;render()">بدون سعر ('+nopN+')</button></div>'+catChips(icat,'setIcat')+'<button class="sm" style="margin:0 0 8px" onclick="addCat()">+ قسم جديد</button><input id="isearch" placeholder="🔍 ابحث" value="'+esc(itemSearch)+'" oninput="itemSearch=this.value;renderKeep(\'isearch\')">';
+ h+=lowAlert();h+='<div class="chips"><button class="'+(nop?'':'on')+'" onclick="nop=false;lowOnly=false;render()">الكل ('+S.items.length+')</button><button class="'+(lowOnly?'on':'')+'" onclick="lowOnly=true;nop=false;render()">⚠️ قربت تنتهي ('+lowN+')</button><button class="'+(nop?'on':'')+'" onclick="nop=true;lowOnly=false;render()">بدون سعر ('+nopN+')</button></div>'+catChips(icat,'setIcat')+'<button class="sm" style="margin:0 0 8px" onclick="addCat()">+ قسم جديد</button><input id="isearch" placeholder="🔍 ابحث" value="'+esc(itemSearch)+'" oninput="itemSearch=this.value;renderKeep(\'isearch\')">';
  var val=0,cost=0;S.items.forEach(function(i){val+=i.qty*i.sell;cost+=i.qty*i.buy});
  if(S.items.length)h+='<div class="stats"><div class="stat"><span>قيمة المخزن (شراء)</span><b>'+money(cost)+'</b></div><div class="stat"><span>قيمة المخزن (بيع)</span><b>'+money(val)+'</b></div></div>';
- h+='<div class="card"><div class="s" style="margin-bottom:6px">عدد الأصناف المعروضة: <b id="icount">'+list.length+'</b>'+(nop?' · اكتب سعر البيع (والشراء لو تحب) واضغط خارج الخانة للحفظ':'')+'</div>';if(!list.length)h+='<div class="empty">'+(S.items.length?(nop&&!itemSearch?"كل الأصناف لها سعر 👍":"لا يوجد صنف بهذا الاسم"):"مفيش أصناف لسه")+'</div>';
+ h+='<div class="card"><div class="s" style="margin-bottom:6px">عدد الأصناف المعروضة: <b id="icount">'+list.length+'</b>'+(nop?' · اكتب سعر البيع (والشراء لو تحب) واضغط خارج الخانة للحفظ':'')+'</div>';if(!list.length)h+='<div class="empty">'+(S.items.length?(lowOnly?"مفيش صنف قرب يخلص 👌":(nop&&!itemSearch?"كل الأصناف لها سعر 👍":"لا يوجد صنف بهذا الاسم")):"مفيش أصناف لسه")+'</div>';
  list.forEach(function(i){var sd=soldToday(i.id);
   if(nop){h+='<div class="item"><div style="flex:1"><div class="n tap" onclick="editItem('+i.id+')">'+esc(i.name)+'</div><div class="s">'+esc(catOf(i))+' · الكمية: <b>'+fmt(i.qty)+'</b></div></div><div><label style="font-size:12px">بيع</label><input class="pin" inputmode="decimal" placeholder="0" value="'+(i.sell>0?i.sell:'')+'" onchange="setP('+i.id+',\'sell\',this.value)"></div><div><label style="font-size:12px">شراء</label><input class="pin" inputmode="decimal" placeholder="0" value="'+(i.buy>0?i.buy:'')+'" onchange="setP('+i.id+',\'buy\',this.value)"></div></div>';return}
   h+='<div class="item tap" onclick="editItem('+i.id+')"><div><div class="n">'+esc(i.name)+(i.qty<=low?' <span class="tag red">'+(i.qty<=0?"خلص":"قارب على الانتهاء")+'</span>':'')+'</div><div class="s">'+esc(catOf(i))+'</div>'+
@@ -404,7 +412,8 @@ if(!LOADWARN&&!save()){}
 var EXPCATS=["إيجار","كهرباء","رواتب","بضاعة","مواصلات","أخرى"];
 var expPer="day",teamSec="emp";
 
-function vHome(){var t=[["pos","🛒","كاشير (بيع)","o"],["items","📦","المخزن والأصناف",""],["today","📊","اليوم والأرباح",""],["cust","👥","العملاء",""],["exp","💸","مصروفات",""],["team","🧑‍🔧","موظفين وموردين",""],["more","💾","نسخ احتياطي وتصدير",""]];
+function vHome(){return lowAlert()+vHomeBase()}
+function vHomeBase(){var t=[["pos","🛒","كاشير (بيع)","o"],["items","📦","المخزن والأصناف",""],["today","📊","اليوم والأرباح",""],["cust","👥","العملاء",""],["exp","💸","مصروفات",""],["team","🧑‍🔧","موظفين وموردين",""],["more","💾","نسخ احتياطي وتصدير",""]];
  return '<div class="tiles">'+t.map(function(x){return '<button class="tile '+x[3]+'" onclick="go(\''+x[0]+'\')"><b>'+x[1]+'</b>'+x[2]+'</button>'}).join("")+'</div>'}
 
 /* ---------- استلام فاتورة مورد (ملف) ---------- */
