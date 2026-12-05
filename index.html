@@ -426,7 +426,7 @@ function invApply(){var d=INV;var rows=[];
  var chg=[];
  var res=commit(function(){ens();if(!S.invs)S.invs=[];
   var sid;if(supSel==="new"){sid=id();S.suppliers.push({id:sid,name:newName,phone:"",items:"",note:""})}else sid=+supSel;
-  rows.forEach(function(r){if(r.m){var it=item(r.m);if(!it)return;var ob=it.buy,os=it.sell;it.qty=r2(it.qty+r.q);if(r.sell>=0)it.sell=r.sell;if(r2(r.b)!==r2(ob)){chg.push({id:it.id,name:it.name,from:ob,to:r.b,oldSell:os,sell:it.sell});if(r.sell<0||r2(it.sell)===r2(os))it.buyChg={from:ob,to:r.b,at:Date.now()}}it.buy=r.b;if(r.code&&!it.code)it.code=r.code}else{S.items.push({id:id(),name:r.n,buy:r.b,sell:r.sell>0?r.sell:0,qty:r.q,cat:autoCat(r.n),code:r.code||""})}});
+  rows.forEach(function(r){if(r.m){var it=item(r.m);if(!it)return;var ob=it.buy,os=it.sell;it.qty=r2(it.qty+r.q);if(r.sell>=0){if(r2(r.sell)!==r2(os))delete it.buyChg;it.sell=r.sell}if(r2(r.b)!==r2(ob)){chg.push({id:it.id,name:it.name,from:ob,to:r.b,oldSell:os,sell:it.sell});if(r.sell<0||r2(it.sell)===r2(os))it.buyChg={from:ob,to:r.b,at:Date.now()}}it.buy=r.b;if(r.code&&!it.code)it.code=r.code}else{S.items.push({id:id(),name:r.n,buy:r.b,sell:r.sell>0?r.sell:0,qty:r.q,cat:autoCat(r.n),code:r.code||""})}});
   var invId=id();var note="فاتورة"+(no?" رقم "+no:"")+" · "+rows.length+" صنف";var ts=dateTs(dt);var tx={id:id(),sid:sid,type:"buy",ts:ts,amount:total,note:note,invId:invId};S.supTx.push(tx);
   if(pay==="paid")S.supTx.push({id:id(),sid:sid,type:"pay",ts:ts,amount:total,note:"دفع فاتورة"+(no?" رقم "+no:""),invId:invId});
   S.invs.push({id:invId,ts:Date.now(),sid:sid,date:dt,no:no,total:total,count:rows.length,key:invKey(),pay:pay,lines:rows.map(function(r){return {n:r.n,q:r.q,b:r.b,m:r.m||0,isNew:!!r.isNew}})});
