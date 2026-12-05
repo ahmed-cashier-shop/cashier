@@ -108,7 +108,7 @@ function toast(m){var t=document.createElement("div");t.className="toast";t.text
 function item(i){return S.items.find(function(x){return x.id===i})}
 function cust(i){return S.customers.find(function(x){return x.id===i})}
 function saleTotal(s){return s.lines.reduce(function(a,l){return a+l.qty*l.price},0)}
-function saleProfit(s){return s.lines.reduce(function(a,l){return a+l.qty*(l.price-l.buy)},0)}
+function saleProfit(s){return s.lines.reduce(function(a,l){return a+(l.nc?0:l.qty*(l.price-l.buy))},0)}
 function owed(cid){var o=0;S.sales.forEach(function(s){if(s.cid===cid)o+=saleTotal(s)-s.paid});S.payments.forEach(function(p){if(p.cid===cid)o-=p.amount});A("charges").forEach(function(x){if(x.cid===cid)o+=x.amount});var cc=cust(cid);if(cc&&cc.old)o+=cc.old;return r2(o)}
 function custBought(cid){return S.sales.filter(function(s){return s.cid===cid}).reduce(function(a,s){return a+saleTotal(s)},0)}
 function todaySales(){var k=dayKey(Date.now());return S.sales.filter(function(s){return dayKey(s.ts)===k})}
@@ -199,7 +199,8 @@ function vTodayBase(){
  var h='<div class="stats"><div class="stat b"><span>مبيعات اليوم</span><b>'+money(tot)+'</b></div><div class="stat g"><span>ربح اليوم</span><b>'+money(pr)+'</b></div>'+
  '<div class="stat"><span>عدد الفواتير</span><b>'+ts.length+'</b></div><div class="stat"><span>المقبوض النقدي (بيع + تحصيل)</span><b>'+money(cash+colToday)+'</b></div>'+
  '<div class="stat r"><span>آجل النهارده</span><b>'+money(cr)+'</b></div><div class="stat r"><span>إجمالي ديون العملاء</span><b>'+money(debt)+'</b></div></div>';
- var m={};ts.forEach(function(s){s.lines.forEach(function(l){var k=l.iid;m[k]=m[k]||{name:l.name,q:0,v:0,p:0};m[k].q+=l.qty;m[k].v+=l.qty*l.price;m[k].p+=l.qty*(l.price-l.buy)})});
+ var m={};ts.forEach(function(s){s.lines.forEach(function(l){var k=l.iid;m[k]=m[k]||{name:l.name,q:0,v:0,p:0};m[k].q+=l.qty;m[k].v+=l.qty*l.price;if(!l.nc)m[k].p+=l.qty*(l.price-l.buy)})});
+ var ncN=0;ts.forEach(function(s){s.lines.forEach(function(l){if(l.nc)ncN++})});if(ncN)h+='<div class="card" style="background:#fdecc8;border:1px solid #c98a00"><b>⚠️ ربح اليوم ناقص.</b> فيه '+ncN+' سطر جايين من فاتورة مستوردة ومسجلين من غير تكلفة، فمش داخلين في حساب الربح. المبيعات نفسها كاملة.</div>';
  h+='<div class="card"><h3>المباع اليوم (حسب الصنف)</h3>';var ks=Object.keys(m);
  if(!ks.length)h+='<div class="empty">لسه مفيش مبيعات النهارده</div>';else{h+='<table><tr><th>الصنف</th><th>الكمية</th><th>المبلغ</th><th>الربح</th></tr>'+ks.map(function(k){var x=m[k];return '<tr><td>'+esc(x.name)+'</td><td>'+fmt(x.q)+'</td><td>'+fmt(x.v)+'</td><td>'+fmt(x.p)+'</td></tr>'}).join("")+'</table>'}
  h+='</div><div class="card"><h3>فواتير اليوم</h3>';
@@ -416,7 +417,7 @@ function importJSON(inp){var f=inp.files[0];if(!f)return;var r=new FileReader();
 function csvc(v){v=String(v==null?"":v);return '"'+v.replace(/"/g,'""')+'"'}
 function exportCSV(w){var rows=[];
  if(w==="items"){rows.push(["الصنف","سعر الشراء","سعر البيع","الكمية","المباع اليوم","القسم"]);S.items.forEach(function(i){rows.push([i.name,i.buy,i.sell,i.qty,soldToday(i.id),catOf(i)])})}
- if(w==="sales"){rows.push(["التاريخ","رقم","العميل","الصنف","الكمية","سعر البيع","سعر الشراء","الإجمالي","الربح"]);S.sales.forEach(function(s){var c=s.cid?cust(s.cid):null;s.lines.forEach(function(l){rows.push([timeStr(s.ts),s.id,c?c.name:"نقدي",l.name,l.qty,l.price,l.buy,r2(l.qty*l.price),r2(l.qty*(l.price-l.buy))])})})}
+ if(w==="sales"){rows.push(["التاريخ","رقم","العميل","الصنف","الكمية","سعر البيع","سعر الشراء","الإجمالي","الربح"]);S.sales.forEach(function(s){var c=s.cid?cust(s.cid):null;s.lines.forEach(function(l){rows.push([timeStr(s.ts),s.id,c?c.name:"نقدي",l.name,l.qty,l.price,l.buy,r2(l.qty*l.price),(l.nc?0:r2(l.qty*(l.price-l.buy)))])})})}
  if(w==="cust"){rows.push(["العميل","التليفون","إجمالي المشتريات","المطلوب"]);S.customers.forEach(function(c){rows.push([c.name,c.phone,custBought(c.id),owed(c.id)])})}
  dl(w+"-"+dayKey(Date.now())+".csv","\ufeff"+rows.map(function(r){return r.map(csvc).join(",")}).join("\r\n"),"text/csv")}
 function importPaste(){var t=document.getElementById("paste").value.split(/\r?\n/);var n=0,dup=0;var snap=JSON.stringify(S);var have={};S.items.forEach(function(i){have[nkey(i.name)]=1});t.forEach(function(line){line=line.trim();if(!line)return;var p=line.indexOf("\t")>-1?line.split("\t"):(line.indexOf(",")>-1?line.split(","):line.split(/\s{2,}/));if(p.length<4){var m=line.match(/^(.+?)\s+([\d.,٠-٩]+)\s+([\d.,٠-٩]+)\s+([\d.,٠-٩]+)$/);if(!m)return;p=[m[1],m[2],m[3],m[4]]}
@@ -544,9 +545,9 @@ function spMatch(l){var k=invNameKey(l.name),same=[];
  var sel=0;if(cands.length&&(cands.length===1||cands[0].m>cands[1].m))sel=cands[0].id;
  return {id:sel,exact:false,dups:0,cands:cands}}
 function spShow(){var d=SP;if(!d.mode)d.mode="nodet";var det=(d.mode==="det");
- var dup=S.sales.some(function(s){return dayKey(s.ts)===d.date&&Math.abs(saleTotal(s)-d.total)<0.5&&s.lines.length===d.lines.length});
+ var dq=S.sales.filter(function(s){return dayKey(s.ts)===d.date&&Math.abs(saleTotal(s)-d.total)<0.5});var dup=dq.length>0;
  var h='<h3>🧾 فاتورة بيع — مراجعة</h3><div class="s" style="margin-bottom:8px">راجع كل سطر: الصنف، الكمية، سعر البيع. مفيش حاجة بتتغير لحد ما تضغط «تطبيق».</div>';
- if(dup)h+='<div class="card" style="background:#fbe3e0;color:#8e1d12"><b>⚠️ في فاتورة بنفس التاريخ ونفس الإجمالي وعدد الأسطر.</b> لو طبقتها تاني المبيعات هتتسجل مرتين.</div>';
+ if(dup)h+='<div class="card" style="background:#fbe3e0;color:#8e1d12"><b>⚠️ فيه فاتورة قبل كده بنفس التاريخ ونفس الإجمالي (رقم '+dq[0].id+').</b> لو دي نفس الفاتورة، متطبقهاش تاني — المبيعات هتتسجل مرتين.</div>';
  h+='<div><label>تاريخ الفاتورة</label><input id="sp_date" type="date" value="'+esc(d.date)+'"></div><label>الكميات تنزل من المخزن؟</label><select id="sp_mode" onchange="spMode(this.value)"><option value="nodet"'+(det?'':' selected')+'>لأ — بيع بس، من غير ما ينزل من المخزن (البضاعة اتباعت خلاص)</option><option value="det"'+(det?' selected':'')+'>أيوه — ينزل من المخزن كمان</option></select><div class="s">بتتسجل نقدي (مدفوعة كاملة) في يوم التاريخ ده.</div>'+(d.note?'<div class="s">'+esc(d.note)+'</div>':'')+'<div style="height:8px"></div><div id="sp_lines">';
  var nDet=0,nNo=0,nDup=0,nRev=0;
  d.lines.forEach(function(l,i){var mt=spMatch(l);var sel=mt.id||0;if(sel)nDet++;else nNo++;if(mt.dups>1)nDup++;if(mt.id&&!mt.exact)nRev++;
@@ -583,11 +584,14 @@ function spApply(){var d=SP;var det=(d.mode==="det");var rows=[];
  if(!rows.length){toast("مفيش أسطر متحددة");return}
  var dt=document.getElementById("sp_date").value;if(!/^\d{4}-\d{2}-\d{2}$/.test(dt)){toast("اكتب تاريخ صحيح");return}
  var total=r2(rows.reduce(function(a,r){return a+r.q*r.p},0));var nDet=rows.filter(function(r){return r.m}).length;
+ var dq=S.sales.filter(function(x){return dayKey(x.ts)===dt&&Math.abs(saleTotal(x)-total)<0.5});
+ if(dq.length&&!confirm("⚠️ فيه فاتورة قبل كده بنفس التاريخ ونفس الإجمالي ("+fmt(total)+" ج.م · رقم "+dq[0].id+").\nلو دي نفس الفاتورة، متطبقهاش تاني.\n\nأطبق برضه؟"))return;
  if(!confirm("تطبيق فاتورة البيع؟\nالتاريخ: "+dt+"\nالأسطر: "+rows.length+"\nالإجمالي: "+fmt(total)+" ج.م\n"+(det?("المخزن: "+nDet+" سطر هينزل من المخزن"):"المخزن: مش هيتغير خالص (بيع بس)")))return;
  var sid=0;
  var ok=commit(function(){var s={id:id(),ts:dateTs(dt),cid:null,paid:total,lines:[]};
   rows.forEach(function(r){var ln={iid:0,name:r.n,qty:r.q,price:r.p,buy:0};
    if(r.m){var it=item(r.m);if(it){it.qty=r2(it.qty-r.q);ln.iid=it.id;ln.name=it.name;ln.buy=it.buy}}
+   if(!ln.iid)ln.nc=1;
    s.lines.push(ln)});
   sid=s.id;S.sales.push(s);S.lastSp={at:Date.now(),date:dt,id:s.id,total:total,n:rows.length,det:nDet,mode:det?"det":"nodet"}});
  if(!ok)return;
