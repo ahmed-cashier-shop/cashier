@@ -326,6 +326,16 @@ function invText(txt){var d;var t=String(txt).replace(/^\uFEFF/,"").trim();var i
  var ls=[];for(var i=0;i<d.lines.length;i++){var l=d.lines[i];var q=+l.qty,b=+l.buy;if(!l||!l.name||!(q>0)||!(b>=0)||!isFinite(q)||!isFinite(b)){toast("سطر "+(i+1)+" فيه بيانات ناقصة");return}ls.push({code:String(l.code||""),name:String(l.name),qty:q,buy:b,flag:!!l.flag,note:String(l.note||"")})}
  INV={supplier:String(d.supplier||""),date:String(d.date||dayKey(Date.now())),no:String(d.no||""),total:+d.total||0,note:String(d.note||""),lines:ls};invShow()}
 function invTokens(n){return nzc(n).split(/[^a-z0-9\u0600-\u06ff]+/).filter(function(t){return t.length>1})}
+function invNameKey(n){var t=nzc(n).split(/[^a-z0-9\u0600-\u06ff]+/);var o=[];for(var i=0;i<t.length;i++){var w=t[i];if(!w)continue;if(w.length>3&&w.indexOf("ال")===0)w=w.slice(2);o.push(w)}o.sort();return o.join(" ")}
+function invMatch(l){var k=invNameKey(l.name);var same=[];
+ S.items.forEach(function(it){if(invNameKey(it.name)===k)same.push(it)});
+ if(l.code){var bc=S.items.filter(function(it){return it.code&&it.code===l.code});if(bc.length===1&&same.indexOf(bc[0])<0)same=[bc[0]]}
+ var t=invTokens(l.name),cands=[];
+ S.items.forEach(function(it){if(same.indexOf(it)>-1)return;var u=invTokens(it.name),c=0;t.forEach(function(x){if(u.indexOf(x)>-1)c++});if(c>=2)cands.push({id:it.id,m:c})});
+ cands.sort(function(a,b){return b.m-a.m});cands=cands.slice(0,4);
+ if(same.length===1){var one=[{id:same[0].id,m:99}].concat(cands);return {id:same[0].id,exact:true,close:false,dup:false,cands:one}}
+ if(same.length>1)return {id:0,exact:false,close:true,dup:true,cands:same.map(function(it){return {id:it.id,m:99}}).concat(cands).slice(0,4)};
+ return {id:0,exact:false,close:cands.length>0,dup:false,cands:cands}}
 function invCands(l){var t=invTokens(l.name);var out=[];S.items.forEach(function(it){var m=l.code&&it.code&&it.code===l.code?100:(nzc(it.name)===nzc(l.name)?99:0);if(!m){var u=invTokens(it.name);var c=0;t.forEach(function(x){if(u.indexOf(x)>-1)c++});if(c>=2&&c>=t.length-1)m=c}if(m)out.push({id:it.id,m:m})});out.sort(function(a,b){return b.m-a.m});return out.slice(0,4)}
 function invShow(){PEND_PHOTO=null;var d=INV;var sups=A("suppliers");var nk=nzc(d.supplier);var selS="new";sups.forEach(function(s){if(nzc(s.name)===nk&&nk)selS=String(s.id)});
  var dup=A("invs").some(function(v){return v.key===invKey()});
@@ -334,23 +344,27 @@ function invShow(){PEND_PHOTO=null;var d=INV;var sups=A("suppliers");var nk=nzc(
  '<div class="row"><div><label>تاريخ الفاتورة</label><input id="iv_date" type="date" value="'+esc(d.date)+'"></div><div><label>رقم الفاتورة</label><input id="iv_no" value="'+esc(d.no)+'"></div></div>'+
  '<label>طريقة الحساب</label><select id="iv_pay"><option value="credit">آجل (يتسجل عليك للمورد)</option><option value="paid">اتدفعت كاش (من غير دين)</option></select>'+(d.note?'<div class="s">'+esc(d.note)+'</div>':'')+
  '<div style="height:8px"></div><div id="iv_lines">';
- d.lines.forEach(function(l,i){var c=invCands(l);var sel=(c.length&&c[0].m>=99)?c[0].id:0;
+ var nAdd=0,nNew=0,nRev=0;
+d.lines.forEach(function(l,i){var mt=invMatch(l);var c=mt.cands;var sel=mt.id||0;if(sel)nAdd++;else{nNew++;if(mt.close)nRev++}
   h+='<div class="cart" style="'+(l.flag?'border-color:#e0a030;background:#fffaf0':'')+'"><div class="row" style="margin-bottom:4px"><label style="flex:0 0 auto"><input type="checkbox" id="iv_on'+i+'" checked style="width:auto;margin:0 6px" onchange="invTot()"> سطر '+(i+1)+(l.code?' · كود '+esc(l.code):'')+'</label>'+(l.flag?'<span class="tag">راجع الاسم</span>':'')+'</div>'+
   '<input id="iv_n'+i+'" value="'+esc(l.name)+'">'+
   '<div class="row"><div><label>الكمية</label><input id="iv_q'+i+'" inputmode="decimal" value="'+l.qty+'" oninput="invTot()"></div><div><label>سعر الشراء</label><input id="iv_b'+i+'" inputmode="decimal" value="'+l.buy+'" oninput="invTot()"></div></div>'+
-  '<label>يتسجل في المخزن</label><select id="iv_m'+i+'" onchange="invMatchInfo('+i+')"><option value="0"'+(sel?'':' selected')+'>➕ صنف جديد بالاسم ده</option>'+c.map(function(x){var it=item(x.id);return '<option value="'+it.id+'"'+(it.id===sel?' selected':'')+'>يتضاف على: '+esc(it.name)+' (موجود '+fmt(it.qty)+')</option>'}).join("")+'</select><div class="s" id="iv_i'+i+'"></div></div>'});
- h+='</div><div class="card" style="background:#eaf0f5"><div>إجمالي الأسطر المحددة: <b id="iv_t"></b></div><div class="s">المكتوب في الفاتورة: <b>'+money(d.total)+'</b></div><div id="iv_w" class="low"></div></div>'+
+  '<label>يتسجل في المخزن</label>'+(mt.close&&!mt.id?'<span class="tag">راجع الاسم - قريب من صنف موجود</span>':'')+'<select id="iv_m'+i+'" onchange="invMatchInfo('+i+')"><option value="0"'+(sel?'':' selected')+'>➕ صنف جديد بالاسم ده</option>'+c.map(function(x){var it=item(x.id);return '<option value="'+it.id+'"'+(it.id===sel?' selected':'')+'>يتضاف على: '+esc(it.name)+' (موجود '+fmt(it.qty)+' · شراء '+fmt(it.buy)+')</option>'}).join("")+'</select><div class="s" id="iv_i'+i+'"></div></div>'});
+ h+='</div><div class="card" style="background:#eef5ee"><div><b>'+nAdd+'</b> سطر هيتضاف على أصناف موجودة · <b>'+nNew+'</b> صنف جديد'+(nRev?' · <span class="low">⚠️ '+nRev+' سطر قريب من اسم موجود - راجعه</span>':'')+'</div><div class="s">الكمية بتتجمع على الصنف الموجود لوحده. لو سطر اتفهم غلط، غيّره من القائمة بتاعته.</div></div><div class="card" style="background:#eaf0f5"><div>إجمالي الأسطر المحددة: <b id="iv_t"></b></div><div class="s">المكتوب في الفاتورة: <b>'+money(d.total)+'</b></div><div id="iv_w" class="low"></div></div>'+
  '<div class="card"><h3>📷 صورة الفاتورة (اختياري)</h3><div class="s">صورة أو PDF (كام سكانر). تتخزن على جهازك بس، مش بتطلع على النت.</div><input type="file" onchange="invPhotoPick(this)"><div id="iv_ph"></div></div>'+
  '<button class="btn green" onclick="invApply()">تطبيق (ضيف للمخزن وسجل عند المورد)</button><div style="height:8px"></div><button class="btn gray" onclick="INV=null;closeModal()">إلغاء</button>';
  openModal(h);d.lines.forEach(function(l,i){invMatchInfo(i)});invTot()}
 function invKey(){var d=INV;return nzc(d.supplier)+"|"+d.no+"|"+r2(d.total)+"|"+d.lines.length}
 function invMatchInfo(i){var el=document.getElementById("iv_i"+i);if(!el)return;var m=+document.getElementById("iv_m"+i).value;var b=num(document.getElementById("iv_b"+i).value);
- if(!m){el.textContent="هيتعمل صنف جديد (سعر البيع فاضي تكتبه بعدين)";return}var it=item(m);var t="الشراء من "+fmt(it.buy)+" لـ "+fmt(b);if(it.sell>0&&b>it.sell)t+=" ⚠️ أعلى من سعر البيع الحالي ("+fmt(it.sell)+")";el.textContent=t}
+ if(!m){el.textContent="هيتعمل صنف جديد بسعر شراء "+fmt(b)+" (سعر البيع تكتبه بعدين)";return}
+ var it=item(m);var q=num(document.getElementById("iv_q"+i).value);
+ var t="الكمية دلوقتي "+fmt(it.qty)+" → هتبقى "+fmt(r2(it.qty+q))+" · الشراء من "+fmt(it.buy)+" لـ "+fmt(b);
+ if(it.sell>0&&b>it.sell)t+=" ⚠️ أعلى من سعر البيع الحالي ("+fmt(it.sell)+")";el.textContent=t}
 function invTot(){var d=INV,t=0;d.lines.forEach(function(l,i){var on=document.getElementById("iv_on"+i);if(!on||!on.checked)return;t+=num(document.getElementById("iv_q"+i).value)*num(document.getElementById("iv_b"+i).value)});t=r2(t);
  document.getElementById("iv_t").textContent=money(t);document.getElementById("iv_w").textContent=(d.total>0&&Math.abs(t-d.total)>0.5)?"⚠️ الإجمالي مختلف عن الفاتورة بـ "+fmt(Math.abs(t-d.total))+" ج. راجع الأسطر.":"";d.lines.forEach(function(l,i){invMatchInfo(i)})}
 function invApply(){var d=INV;var rows=[];
  for(var i=0;i<d.lines.length;i++){var on=document.getElementById("iv_on"+i);if(!on||!on.checked)continue;var n=document.getElementById("iv_n"+i).value.trim();var q=num(document.getElementById("iv_q"+i).value),b=num(document.getElementById("iv_b"+i).value);var m=+document.getElementById("iv_m"+i).value;
-  if(!n||!(q>0)||!(b>=0)){toast("سطر "+(i+1)+": راجع الاسم والكمية والسعر");return}rows.push({n:n,q:q,b:b,m:m,code:d.lines[i].code})}
+  if(!n||!(q>0)||!(b>=0)){toast("سطر "+(i+1)+": راجع الاسم والكمية والسعر");return}rows.push({n:n,q:q,b:b,m:m,code:d.lines[i].code,isNew:!m})}
  if(!rows.length){toast("مفيش أسطر متحددة");return}
  var supSel=document.getElementById("iv_sup").value;var newName=document.getElementById("iv_new").value.trim();if(supSel==="new"&&!newName){toast("اكتب اسم المورد");return}
  var dt=document.getElementById("iv_date").value;if(!/^\d{4}-\d{2}-\d{2}$/.test(dt)){toast("اكتب تاريخ صحيح");return}
@@ -363,7 +377,7 @@ function invApply(){var d=INV;var rows=[];
   rows.forEach(function(r){if(r.m){var it=item(r.m);it.qty=r2(it.qty+r.q);it.buy=r.b;if(r.code&&!it.code)it.code=r.code}else{S.items.push({id:id(),name:r.n,buy:r.b,sell:0,qty:r.q,cat:autoCat(r.n),code:r.code||""})}});
   var invId=id();var note="فاتورة"+(no?" رقم "+no:"")+" · "+rows.length+" صنف";var ts=dateTs(dt);var tx={id:id(),sid:sid,type:"buy",ts:ts,amount:total,note:note,invId:invId};S.supTx.push(tx);
   if(pay==="paid")S.supTx.push({id:id(),sid:sid,type:"pay",ts:ts,amount:total,note:"دفع فاتورة"+(no?" رقم "+no:""),invId:invId});
-  S.invs.push({id:invId,ts:Date.now(),sid:sid,date:dt,no:no,total:total,count:rows.length,key:invKey(),pay:pay,lines:rows.map(function(r){return {n:r.n,q:r.q,b:r.b}})});
+  S.invs.push({id:invId,ts:Date.now(),sid:sid,date:dt,no:no,total:total,count:rows.length,key:invKey(),pay:pay,lines:rows.map(function(r){return {n:r.n,q:r.q,b:r.b,m:r.m||0,isNew:!!r.isNew}})});
   NEWINV=invId});
  if(!res)return;var nid=NEWINV;NEWINV=null;var ph=PEND_PHOTO;PEND_PHOTO=null;INV=null;closeModal();teamSec="sup";render();toast("تم تسجيل الفاتورة وإضافة الأصناف للمخزن");
  if(ph&&nid)idbPut("inv_"+nid,ph).then(function(){toast("اتخزنت صورة الفاتورة على جهازك")}).catch(function(){toast("الفاتورة اتسجلت، بس الصورة مش اتخزنت")})}
