@@ -532,7 +532,7 @@ function spText(txt){var d;var t=String(txt).replace(/^\uFEFF/,"").trim();var i=
  for(var k=0;k<d.lines.length;k++){var l=d.lines[k];if(!l||!l.name){toast("سطر "+(k+1)+" فيه بيانات ناقصة");return}
   var q=+l.qty,p=+l.price;if(!(q>0)||!(p>=0)||!isFinite(q)||!isFinite(p)){toast("سطر "+(k+1)+": الكمية أو السعر غلط");return}
   ls.push({name:String(l.name),qty:q,price:p,note:String(l.note||""),flag:!!l.flag})}
- SP={date:String(d.date||dayKey(Date.now())),total:+d.total||0,note:String(d.note||""),lines:ls};spShow()}
+ SP={date:String(d.date||dayKey(Date.now())),total:+d.total||0,note:String(d.note||""),mode:(d.deduct===true?"det":"nodet"),lines:ls};spShow()}
 function spMatch(l){var k=invNameKey(l.name),same=[];
  S.items.forEach(function(it){if(invNameKey(it.name)===k)same.push(it)});
  if(same.length){var pick=same.slice().sort(function(a,b){return (b.qty-a.qty)||(a.id-b.id)});
@@ -543,24 +543,27 @@ function spMatch(l){var k=invNameKey(l.name),same=[];
  cands.sort(function(a,b){return (b.m-a.m)||(b.cov-a.cov)});cands=cands.slice(0,4);
  var sel=0;if(cands.length&&(cands.length===1||cands[0].m>cands[1].m))sel=cands[0].id;
  return {id:sel,exact:false,dups:0,cands:cands}}
-function spShow(){var d=SP;
+function spShow(){var d=SP;if(!d.mode)d.mode="nodet";var det=(d.mode==="det");
  var dup=S.sales.some(function(s){return dayKey(s.ts)===d.date&&Math.abs(saleTotal(s)-d.total)<0.5&&s.lines.length===d.lines.length});
- var h='<h3>🧾 فاتورة بيع — مراجعة</h3><div class="s" style="margin-bottom:8px">راجع كل سطر: الصنف، الكمية، سعر البيع، والمخزن قبل وبعد. مفيش حاجة بتتغير لحد ما تضغط «تطبيق».</div>';
+ var h='<h3>🧾 فاتورة بيع — مراجعة</h3><div class="s" style="margin-bottom:8px">راجع كل سطر: الصنف، الكمية، سعر البيع. مفيش حاجة بتتغير لحد ما تضغط «تطبيق».</div>';
  if(dup)h+='<div class="card" style="background:#fbe3e0;color:#8e1d12"><b>⚠️ في فاتورة بنفس التاريخ ونفس الإجمالي وعدد الأسطر.</b> لو طبقتها تاني المبيعات هتتسجل مرتين.</div>';
- h+='<div><label>تاريخ الفاتورة</label><input id="sp_date" type="date" value="'+esc(d.date)+'"></div><div class="s">بتتسجل نقدي (مدفوعة كاملة) في يوم التاريخ ده.</div>'+(d.note?'<div class="s">'+esc(d.note)+'</div>':'')+'<div style="height:8px"></div><div id="sp_lines">';
+ h+='<div><label>تاريخ الفاتورة</label><input id="sp_date" type="date" value="'+esc(d.date)+'"></div><label>الكميات تنزل من المخزن؟</label><select id="sp_mode" onchange="spMode(this.value)"><option value="nodet"'+(det?'':' selected')+'>لأ — بيع بس، من غير ما ينزل من المخزن (البضاعة اتباعت خلاص)</option><option value="det"'+(det?' selected':'')+'>أيوه — ينزل من المخزن كمان</option></select><div class="s">بتتسجل نقدي (مدفوعة كاملة) في يوم التاريخ ده.</div>'+(d.note?'<div class="s">'+esc(d.note)+'</div>':'')+'<div style="height:8px"></div><div id="sp_lines">';
  var nDet=0,nNo=0,nDup=0,nRev=0;
  d.lines.forEach(function(l,i){var mt=spMatch(l);var sel=mt.id||0;if(sel)nDet++;else nNo++;if(mt.dups>1)nDup++;if(mt.id&&!mt.exact)nRev++;
   var opts=mt.cands.map(function(x){var it=item(x.id);if(!it)return '';return '<option value="'+it.id+'"'+(it.id===sel?' selected':'')+'>يخصم من: '+esc(it.name)+' (موجود '+fmt(it.qty)+')</option>'}).join("");
-  h+='<div class="cart"><div class="row" style="margin-bottom:4px"><label style="flex:0 0 auto"><input type="checkbox" id="sp_on'+i+'" checked style="width:auto;margin:0 6px" onchange="spTot()"> سطر '+(i+1)+'</label>'+(l.flag?'<span class="tag">راجع السعر</span>':'')+(mt.dups>1?'<span class="tag">اسم مكرر '+mt.dups+'</span>':'')+(sel&&!mt.exact?'<span class="tag">راجع الصنف</span>':'')+'</div>'+
+  h+='<div class="cart"><div class="row" style="margin-bottom:4px"><label style="flex:0 0 auto"><input type="checkbox" id="sp_on'+i+'" checked style="width:auto;margin:0 6px" onchange="spTot()"> سطر '+(i+1)+'</label>'+(l.flag?'<span class="tag">راجع السعر</span>':'')+(mt.dups>1?'<span class="tag">اسم مكرر '+mt.dups+'</span>':'')+(det&&sel&&!mt.exact?'<span class="tag">راجع الصنف</span>':'')+'</div>'+
   '<input id="sp_n'+i+'" value="'+esc(l.name)+'">'+
   '<div class="row"><div><label>الكمية</label><input id="sp_q'+i+'" inputmode="decimal" value="'+l.qty+'" oninput="spTot()"></div><div><label>سعر البيع</label><input id="sp_p'+i+'" inputmode="decimal" value="'+l.price+'" oninput="spTot()"></div></div>'+
-  '<label>يخصم من المخزن</label><select id="sp_m'+i+'" onchange="spInfo('+i+')"><option value="0"'+(sel?'':' selected')+'>— من غير خصم (الصنف مش مسجل عندك)</option>'+opts+'</select>'+(l.note?'<div class="s">'+esc(l.note)+'</div>':'')+'<div class="s" id="sp_i'+i+'"></div></div>'});
- h+='</div><div class="card" style="background:#eef5ee"><div><b>'+nDet+'</b> سطر هيتخصم من المخزن · <b>'+nNo+'</b> سطر من غير خصم'+(nDup?' · <b>'+nDup+'</b> على اسم مكرر (هيتخصم من الأكبر كمية)':'')+(nRev?' · <span class="low">'+nRev+' سطر محتاج تأكيد الصنف</span>':'')+'</div><div class="s">السطر اللي مش في المخزن بيتسجل في المبيعات بس، من غير ما يغيّر أي كمية. لو الصنف موجود باسم تاني، اختاره من القايمة بتاعته.</div></div><div class="card" style="background:#eaf0f5"><div>إجمالي الأسطر المحددة: <b id="sp_t"></b></div><div class="s">المكتوب في الورقة: <b>'+money(d.total)+'</b></div><div id="sp_w" class="low"></div></div>'+
- '<button class="btn green" onclick="spApply()">تطبيق (تسجيل البيع وخصم المخزن)</button><div style="height:8px"></div><button class="btn gray" onclick="SP=null;closeModal()">إلغاء</button>';
+  (det?'<label>يخصم من المخزن</label><select id="sp_m'+i+'" onchange="spInfo('+i+')"><option value="0"'+(sel?'':' selected')+'>— من غير خصم للسطر ده</option>'+opts+'</select>':'')+(l.note?'<div class="s">'+esc(l.note)+'</div>':'')+'<div class="s" id="sp_i'+i+'"></div></div>'});
+ h+='</div><div class="card" style="background:#eef5ee">'+(det?('<div><b>'+nDet+'</b> سطر هيتخصم من المخزن · <b>'+nNo+'</b> سطر من غير خصم'+(nDup?' · <b>'+nDup+'</b> على اسم مكرر (هيتخصم من الأكبر كمية)':'')+(nRev?' · <span class="low">'+nRev+' سطر محتاج تأكيد الصنف</span>':'')+'</div><div class="s">السطر اللي مش في المخزن بيتسجل في المبيعات بس. لو الصنف موجود باسم تاني، اختاره من القايمة بتاعته.</div>'):('<div><b>بيع بس — من غير خصم من المخزن.</b></div><div class="s">الأسطر هتتسجل في المبيعات بالتاريخ ده، وكميات المخزن مش هتتغير خالص. لو عايز الكميات تنزل، غيّر الاختيار اللي فوق لـ«أيوه».</div>'))+'</div><div class="card" style="background:#eaf0f5"><div>إجمالي الأسطر المحددة: <b id="sp_t"></b></div><div class="s">المكتوب في الورقة: <b>'+money(d.total)+'</b></div><div id="sp_w" class="low"></div></div>'+
+ '<button class="btn green" onclick="spApply()">تطبيق ('+(det?'تسجيل البيع وخصم المخزن':'تسجيل البيع بس')+')</button><div style="height:8px"></div><button class="btn gray" onclick="SP=null;closeModal()">إلغاء</button>';
  openModal(h);d.lines.forEach(function(l,i){spInfo(i)});spTot()}
-function spInfo(i){var el=document.getElementById("sp_i"+i);if(!el)return;var m=+document.getElementById("sp_m"+i).value;
+function spMode(v){if(!SP)return;SP.mode=(v==="det")?"det":"nodet";spShow()}
+function spInfo(i){var el=document.getElementById("sp_i"+i);if(!el)return;
+ if(!SP||SP.mode!=="det"){el.textContent="مش هينزل من المخزن — بيتسجل بيع بس.";return}
+ var se=document.getElementById("sp_m"+i);if(!se)return;var m=+se.value;
  var q=num(document.getElementById("sp_q"+i).value),p=num(document.getElementById("sp_p"+i).value);
- if(!m){el.textContent="مش هيتخصم من المخزن. المبلغ بيتسجل في المبيعات بس.";return}
+ if(!m){el.textContent="السطر ده مش هينزل من المخزن.";return}
  var it=item(m);if(!it)return;
  var t="المخزن: "+fmt(it.qty)+" → "+fmt(r2(it.qty-q));
  if(it.qty<q)t+=" ⚠️ المتاح أقل من المطلوب - المخزن هيبقى بالسالب";
@@ -571,23 +574,24 @@ function spTot(){var d=SP,t=0;d.lines.forEach(function(l,i){var on=document.getE
  document.getElementById("sp_t").textContent=money(t);
  document.getElementById("sp_w").textContent=(d.total>0&&Math.abs(t-d.total)>0.5)?"⚠️ الإجمالي مختلف عن الورقة بـ "+fmt(Math.abs(t-d.total))+" ج. راجع الأسطر.":"";
  d.lines.forEach(function(l,i){spInfo(i)})}
-function spApply(){var d=SP,rows=[];
+function spApply(){var d=SP;var det=(d.mode==="det");var rows=[];
  for(var i=0;i<d.lines.length;i++){var on=document.getElementById("sp_on"+i);if(!on||!on.checked)continue;
-  var n=document.getElementById("sp_n"+i).value.trim(),q=num(document.getElementById("sp_q"+i).value),p=num(document.getElementById("sp_p"+i).value),m=+document.getElementById("sp_m"+i).value;
+  var n=document.getElementById("sp_n"+i).value.trim(),q=num(document.getElementById("sp_q"+i).value),p=num(document.getElementById("sp_p"+i).value);
+  var m=0;if(det){var se=document.getElementById("sp_m"+i);m=se?+se.value:0}
   if(!n||!(q>0)){toast("سطر "+(i+1)+": راجع الاسم والكمية");return}
   rows.push({n:n,q:q,p:p,m:m})}
  if(!rows.length){toast("مفيش أسطر متحددة");return}
  var dt=document.getElementById("sp_date").value;if(!/^\d{4}-\d{2}-\d{2}$/.test(dt)){toast("اكتب تاريخ صحيح");return}
  var total=r2(rows.reduce(function(a,r){return a+r.q*r.p},0));var nDet=rows.filter(function(r){return r.m}).length;
- if(!confirm("تطبيق فاتورة البيع؟\nالتاريخ: "+dt+"\nالأسطر: "+rows.length+" ("+nDet+" هتخصم من المخزن)\nالإجمالي: "+fmt(total)+" ج.م"+(rows.length-nDet?"\n"+(rows.length-nDet)+" سطر من غير خصم من المخزن":"")))return;
+ if(!confirm("تطبيق فاتورة البيع؟\nالتاريخ: "+dt+"\nالأسطر: "+rows.length+"\nالإجمالي: "+fmt(total)+" ج.م\n"+(det?("المخزن: "+nDet+" سطر هينزل من المخزن"):"المخزن: مش هيتغير خالص (بيع بس)")))return;
  var sid=0;
  var ok=commit(function(){var s={id:id(),ts:dateTs(dt),cid:null,paid:total,lines:[]};
   rows.forEach(function(r){var ln={iid:0,name:r.n,qty:r.q,price:r.p,buy:0};
    if(r.m){var it=item(r.m);if(it){it.qty=r2(it.qty-r.q);ln.iid=it.id;ln.name=it.name;ln.buy=it.buy}}
    s.lines.push(ln)});
-  sid=s.id;S.sales.push(s);S.lastSp={at:Date.now(),date:dt,id:s.id,total:total,n:rows.length,det:nDet}});
+  sid=s.id;S.sales.push(s);S.lastSp={at:Date.now(),date:dt,id:s.id,total:total,n:rows.length,det:nDet,mode:det?"det":"nodet"}});
  if(!ok)return;
- SP=null;closeModal();render();toast("تم تسجيل فاتورة البيع");showReceipt(sid)}
+ SP=null;closeModal();render();toast(det?"تم تسجيل فاتورة البيع وخصم المخزن":"تم تسجيل فاتورة البيع (المخزن ما اتغيرش)");showReceipt(sid)}
 function spOpenLast(){var x=S.lastSp;if(!x)return;var s=S.sales.find(function(v){return v.id===x.id});if(!s){toast("الفاتورة دي اتلغت");return}showReceipt(x.id)}
 
 /* ---------- فواتير الموردين: قايمة / فتح / صورة / تصحيح ---------- */
