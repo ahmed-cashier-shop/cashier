@@ -121,7 +121,7 @@ function render(){
  var h={home:vHome,pos:vPos,today:vToday,items:vItems,cust:vCust,exp:vExp,team:vTeam,more:vMore}[tab]();
  var b="";if(SAVEFAIL||LOADWARN==="storage")b='<div class="card" style="background:#fbe3e0;border:2px solid #c0392b;color:#8e1d12"><b>⚠️ الحفظ على التليفون لا يعمل.</b> أي عمليات جديدة لن تُحفظ. <button class="sm red" onclick="exportJSON(true)">حفظ نسخة احتياطية الآن</button></div>';
  else if(LOADWARN==="corrupt")b='<div class="card" style="background:#fdecc8;border:2px solid #c98a00;color:#6b4a00"><b>⚠️ بيانات قديمة تالفة لم تُقرأ.</b> نسخة منها محفوظة على التليفون. لو عندك نسخة احتياطية استرجعها من تبويب «نسخ احتياطي» ولا تضف بيانات جديدة قبلها.</div>';
- var a=document.getElementById("app");a.innerHTML=b+h;
+ var a=document.getElementById("app");a.innerHTML=b+h;try{lowPushMaybe()}catch(e){}
 }
 function go(t){tab=t;render();window.scrollTo(0,0)}
 
@@ -211,12 +211,30 @@ function vTodayBase(){
 
 function vToday(){return dashExp()+vTodayBase()}
 
+/* ---------- إشعارات ---------- */
+function notifSupported(){return ("Notification" in window)&&("serviceWorker" in navigator)}
+function notifPerm(){return notifSupported()?Notification.permission:"unsupported"}
+function lowSummary(){var l=lowItems();return {at:Date.now(),total:l.length,names:l.slice(0,4).map(function(i){return i.name+" ("+fmt(i.qty)+")"}).join("، ")+(l.length>4?" وغيرهم":""),items:l.slice(0,8).map(function(i){return {n:i.name,q:i.qty}})}}
+var lastLowPush=0;
+function lowPushMaybe(){var t=Date.now();if(t-lastLowPush<60000)return;lastLowPush=t;try{idbPut("lowSummary",lowSummary())}catch(e){}}
+function enableNotif(){
+ if(!notifSupported()){toast("المتصفح ده مش بيدعم الإشعارات");return}
+ Notification.requestPermission().then(function(p){
+  if(p!=="granted"){toast("الإشعارات مرفوضة - تقدر تسمح بيها من إعدادات المتصفح");render();return}
+  regPeriodic();render();toast("تم تفعيل الإشعارات")}).catch(function(){toast("مش قادر أطلب إذن الإشعارات")})}
+function regPeriodic(){if(!("serviceWorker" in navigator))return;
+ navigator.serviceWorker.ready.then(function(reg){
+  if(!("periodicSync" in reg)){S.periodicOK=false;save();render();return}
+  reg.periodicSync.register("cashier-low",{minInterval:12*60*60*1000}).then(function(){S.periodicOK=true;save();render()}).catch(function(){S.periodicOK=false;save();render()})}).catch(function(){})}
+
 /* ---------- تنبيه الأصناف اللي قربت تخلص ---------- */
 function lastThu(){var d=new Date();d.setHours(0,0,0,0);var w=d.getDay();d.setDate(d.getDate()-((w-4+7)%7));return dayKey(d.getTime())}
 function lowItems(){var low=S.settings.low;return S.items.filter(function(i){return i.qty<=low}).slice().sort(function(a,b){return (a.qty-b.qty)||(a.name>b.name?1:-1)})}
-function lowAlert(){var k=lastThu();if(S.lowDismiss===k)return '';var n=lowItems().length;if(!n)return '';
- return '<div class="card" style="background:#fff4e0;border:1px solid #e0a030"><h3>⚠️ أصناف محتاجة تنزيل كمية ('+n+')</h3><div class="s" style="margin-bottom:8px">دي الأصناف اللي وصلت لحد التنبيه ('+fmt(S.settings.low)+' أو أقل). راجعها قبل ما تخلص. التنبيه بييجي كل خميس ويفضل ظاهر لحد ما تخفيه.</div><button class="btn" style="background:#c98a00" onclick="showLow()">اعرض الأصناف ('+n+')</button><div style="height:8px"></div><button class="btn gray" onclick="dismissLow()">إخفاء الأسبوع ده</button></div>'}
-function dismissLow(){if(!commit(function(){S.lowDismiss=lastThu()}))return;render();toast("اتخفت لحد خميس الجاي")}
+function lowAlert(){var n=lowItems().length;if(!n)return '';var k=dayKey(Date.now());if(S.lowHideDay===k)return '';
+ var l=lowItems();var names=l.slice(0,4).map(function(i){return esc(i.name)+" ("+fmt(i.qty)+")"}).join("، ")+(l.length>4?" وغيرهم":"");
+ var pm=notifPerm();
+ return '<div class="card" style="background:#fff4e0;border:1px solid #e0a030"><h3>⚠️ أصناف محتاجة تنزيل كمية ('+n+')</h3><div class="s" style="margin-bottom:6px">'+names+'</div><div class="s" style="margin-bottom:8px">دي الأصناف اللي وصلت لحد التنبيه ('+fmt(S.settings.low)+' أو أقل).</div><button class="btn" style="background:#c98a00" onclick="showLow()">اعرض الأصناف ('+n+')</button><div style="height:8px"></div>'+(pm==="granted"?'<div class="s">🔔 الإشعارات مفعّلة'+(S.periodicOK===false?' (المتصفح مش بيدعم التذكير التلقائي - هتشوف الكارت ده كل يوم تفتح فيه البرنامج)':'')+'</div>':'<button class="btn" onclick="enableNotif()">🔔 فعّل الإشعارات</button><div style="height:8px"></div>')+'<button class="btn gray" onclick="hideLow()">إخفاء النهارده</button></div>'}
+function hideLow(){if(!commit(function(){S.lowHideDay=dayKey(Date.now())}))return;render();toast("اتخفت لحد بكرة")}
 function showLow(){lowOnly=true;nop=false;tab="items";render();window.scrollTo(0,0)}
 
 /* ---------- الأصناف ---------- */
@@ -387,7 +405,8 @@ function vMore(){
  '<div class="card"><h3>👷 نسخة الموظف</h3><p style="margin:0 0 8px;font-size:14px">الموظف يشوف الصنف والسعر والكمية بس، من غير سعر الشراء ولا الأرباح ولا العملاء. اضغط الزرار وابعت الملف للموظف واتساب، وهو يفتحه من البرنامج بتاعه. ابعت ملف جديد كل ما الأسعار أو الكميات تتغير.</p><button class="btn green" onclick="shareStaff()">إرسال قايمة الأسعار للموظف</button><div style="height:8px"></div><div class="s" style="font-size:13px;word-break:break-all">رابط برنامج الموظف: https://ahmed-cashier-shop.github.io/cashier/staff.html</div></div>'+
  '<div class="card"><h3>📄 تصدير لإكسل</h3><button class="btn" onclick="exportCSV(\'items\')">الأصناف والمخزن</button><div style="height:8px"></div><button class="btn" onclick="exportCSV(\'sales\')">كل المبيعات</button><div style="height:8px"></div><button class="btn" onclick="exportCSV(\'cust\')">العملاء والمديونيات</button></div>'+
  '<div class="card"><h3>📥 استيراد أصناف من إكسل</h3><p style="margin:0 0 6px;font-size:14px">انسخ الصفوف من إكسل والصقها هنا. ترتيب الأعمدة: الاسم، سعر الشراء، سعر البيع، الكمية</p><textarea id="paste" rows="4" placeholder="مثال:&#10;فيشة 16 أمبير  5  8  100"></textarea><button class="btn" onclick="importPaste()">استيراد</button></div>'+
- '<div class="card"><h3>🧾 استيراد فاتورة بيع (كود)</h3><p style="margin:0 0 8px;font-size:14px">لما يوصلك كود فيه مبيعات قديمة أو من الدفتر، الصقه هنا. هتشوف كل سطر والمخزن قبل وبعد، ومفيش حاجة بتتغير لحد ما تضغط «تطبيق».</p>'+(S.lastSp?'<div class="s" style="margin-bottom:8px">آخر استيراد: '+esc(S.lastSp.date)+' · '+S.lastSp.n+' سطر · '+money(S.lastSp.total)+'</div><button class="btn gray" style="margin-bottom:8px" onclick="spOpenLast()">فتح آخر فاتورة بيع</button>':'')+'<button class="btn green" onclick="spPaste()">📋 لصق كود فاتورة بيع</button></div>'+
+ '<div class="card"><h3>🔔 إشعارات الأصناف الناقصة</h3><div class="s" style="margin-bottom:8px">لما تسمح بالإشعارات، كروم بيصحّي البرنامج مرة كل يوم تقريبًا وهو مقفول ويطلّع إشعار فيه الأصناف الناقصة. التوقيت بيحدده كروم مش إحنا، ومحتاج تفتح البرنامج من وقت للتاني.</div><div class="s" style="margin-bottom:8px">الحالة: <b>'+(notifPerm()==="granted"?("مفعّل"+(S.periodicOK===false?" - التذكير التلقائي مش مدعوم على المتصفح ده":"")):(notifPerm()==="denied"?"مرفوض من إعدادات المتصفح":"مش مفعّل"))+'</b></div>'+(notifPerm()==="granted"?'<button class="btn gray" onclick="regPeriodic()">إعادة تفعيل التذكير التلقائي</button>':'<button class="btn green" onclick="enableNotif()">🔔 فعّل الإشعارات</button>')+'</div>'+
+'<div class="card"><h3>🧾 استيراد فاتورة بيع (كود)</h3><p style="margin:0 0 8px;font-size:14px">لما يوصلك كود فيه مبيعات قديمة أو من الدفتر، الصقه هنا. هتشوف كل سطر والمخزن قبل وبعد، ومفيش حاجة بتتغير لحد ما تضغط «تطبيق».</p>'+(S.lastSp?'<div class="s" style="margin-bottom:8px">آخر استيراد: '+esc(S.lastSp.date)+' · '+S.lastSp.n+' سطر · '+money(S.lastSp.total)+'</div><button class="btn gray" style="margin-bottom:8px" onclick="spOpenLast()">فتح آخر فاتورة بيع</button>':'')+'<button class="btn green" onclick="spPaste()">📋 لصق كود فاتورة بيع</button></div>'+
  '<div class="card"><h3>⚙️ إعدادات</h3><label>اسم المحل (يظهر في الفاتورة)</label><input id="s_shop" value="'+esc(S.settings.shop)+'" onchange="var v=this.value;commit(function(){S.settings.shop=v})"><label>تنبيه قارب على الانتهاء عند كمية</label><input id="s_low" inputmode="numeric" value="'+S.settings.low+'" onchange="var v=num(this.value);if(commit(function(){S.settings.low=v}))toast(\'تم\')"></div>'+
  '<div class="card"><button class="btn red" onclick="wipe()">مسح كل البيانات</button></div>';
 }
@@ -796,6 +815,6 @@ function delSup(sid){if(supBal(sid)!==0&&!confirm("المورد عليه رصي�
 migCats();
 render();
 </script>
-<script>if("serviceWorker"in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})</script>
+<script>if("serviceWorker"in navigator){addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});if(/[?&]low=1/.test(location.search))try{showLow()}catch(e){}});try{navigator.serviceWorker.addEventListener("message",function(e){if(e.data&&e.data.low)try{showLow()}catch(x){}})}catch(e){}}</script>
 </body>
 </html>
