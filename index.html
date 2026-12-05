@@ -109,7 +109,7 @@ function item(i){return S.items.find(function(x){return x.id===i})}
 function cust(i){return S.customers.find(function(x){return x.id===i})}
 function saleTotal(s){return s.lines.reduce(function(a,l){return a+l.qty*l.price},0)}
 function saleProfit(s){return s.lines.reduce(function(a,l){return a+l.qty*(l.price-l.buy)},0)}
-function owed(cid){var o=0;S.sales.forEach(function(s){if(s.cid===cid)o+=saleTotal(s)-s.paid});S.payments.forEach(function(p){if(p.cid===cid)o-=p.amount});var cc=cust(cid);if(cc&&cc.old)o+=cc.old;return r2(o)}
+function owed(cid){var o=0;S.sales.forEach(function(s){if(s.cid===cid)o+=saleTotal(s)-s.paid});S.payments.forEach(function(p){if(p.cid===cid)o-=p.amount});A("charges").forEach(function(x){if(x.cid===cid)o+=x.amount});var cc=cust(cid);if(cc&&cc.old)o+=cc.old;return r2(o)}
 function custBought(cid){return S.sales.filter(function(s){return s.cid===cid}).reduce(function(a,s){return a+saleTotal(s)},0)}
 function todaySales(){var k=dayKey(Date.now());return S.sales.filter(function(s){return dayKey(s.ts)===k})}
 function soldToday(iid){var q=0;todaySales().forEach(function(s){s.lines.forEach(function(l){if(l.iid===iid)q+=l.qty})});return q}
@@ -291,12 +291,15 @@ function vCust(){
 function addCustomer(fromPos){pendPhoto=null;openModal('<h3>عميل جديد</h3><label>الاسم</label><input id="c_name"><label>رقم التليفون (اختياري)</label><input id="c_ph" inputmode="tel"><label>حساب قديم (اختياري)</label><input id="c_old" inputmode="decimal" placeholder="المبلغ اللي عليه من قبل"><label>ملاحظات (اختياري)</label><textarea id="c_note" rows="2" style="width:100%"></textarea>'+photoField()+'<button class="btn green" onclick="saveCust('+(fromPos?1:0)+')">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>')}
 function saveCust(fp){var n=document.getElementById("c_name").value.trim();if(!n){toast("اكتب اسم العميل");return}var c={name:n,phone:document.getElementById("c_ph").value.trim()};var ob=r2(num(document.getElementById("c_old").value));if(ob)c.old=ob;var nt=document.getElementById("c_note").value.trim();if(nt)c.note=nt;if(pendPhoto)c.photo=pendPhoto;if(!commit(function(){c.id=id();S.customers.push(c)}))return;if(fp)cartCust=String(c.id);closeModal();render()}
 function custDetail(cid){var c=cust(cid);var o=owed(cid);
- var ev=[];S.sales.filter(function(s){return s.cid===cid}).forEach(function(s){ev.push({ts:s.ts,t:"s",s:s})});S.payments.filter(function(p){return p.cid===cid}).forEach(function(p){ev.push({ts:p.ts,t:"p",p:p})});ev.sort(function(a,b){return b.ts-a.ts});
+ var ev=[];S.sales.filter(function(s){return s.cid===cid}).forEach(function(s){ev.push({ts:s.ts,t:"s",s:s})});S.payments.filter(function(p){return p.cid===cid}).forEach(function(p){ev.push({ts:p.ts,t:"p",p:p})});A("charges").filter(function(x){return x.cid===cid}).forEach(function(x){ev.push({ts:x.ts,t:"c",c:x})});ev.sort(function(a,b){return b.ts-a.ts});
  var h='<h3>'+esc(c.name)+'</h3><div class="stats"><div class="stat"><span>إجمالي المشتريات</span><b>'+fmt(custBought(cid))+'</b></div><div class="stat '+(o>0?"r":"g")+'"><span>'+(o<0?"له عندنا":"المطلوب منه")+'</span><b>'+fmt(Math.abs(o))+'</b></div></div>';
- h+='<div class="item"><div><div class="n">حساب قديم: '+(c.old?fmt(c.old)+' ج.م':'لا يوجد')+'</div>'+(c.note?'<div class="s">'+esc(c.note)+'</div>':'')+(c.photo?'<img src="'+c.photo+'" onclick="viewPhoto('+cid+')" style="width:90px;border-radius:8px;margin-top:6px;display:block">':'')+'</div><button class="sm" onclick="editOld('+cid+')">تعديل</button></div><label>تسجيل دفعة من العميل</label><div class="row"><input id="pay_amt" inputmode="decimal" placeholder="المبلغ" style="margin:0"><button class="btn green" onclick="addPay('+cid+')">تسجيل</button></div><div style="height:10px"></div><h3>الحركات</h3>';
+ h+='<div class="item"><div><div class="n">حساب قديم: '+(c.old?fmt(c.old)+' ج.م':'لا يوجد')+'</div>'+(c.note?'<div class="s">'+esc(c.note)+'</div>':'')+(c.photo?'<img src="'+c.photo+'" onclick="viewPhoto('+cid+')" style="width:90px;border-radius:8px;margin-top:6px;display:block">':'')+'</div><button class="sm" onclick="editOld('+cid+')">تعديل</button></div>'+
+ '<button class="btn" style="background:#c98a00" onclick="ccOpen('+cid+')">🧾 بضاعة على الحساب (تنزل من المخزن)</button><div style="height:8px"></div>'+
+ '<div class="row"><button class="btn" style="background:#7d8794" onclick="chargeModal('+cid+')">➕ مبلغ من غير مخزن</button><button class="btn green" onclick="payModal('+cid+')">💵 سدّد</button></div><div style="height:10px"></div><h3>الحركات</h3>';
  if(!ev.length)h+='<div class="empty">لا يوجد حركات</div>';
  ev.forEach(function(e){if(e.t==="s"){var rest=r2(saleTotal(e.s)-e.s.paid);h+='<div class="item tap" onclick="showReceipt('+e.s.id+')"><div><div class="n">فاتورة '+e.s.id+'</div><div class="s">'+timeStr(e.s.ts)+' · '+e.s.lines.map(function(l){return esc(l.name)+" ×"+l.qty}).join("، ")+'</div></div><div style="text-align:left"><b>'+fmt(saleTotal(e.s))+'</b>'+(rest>0?'<div class="low" style="font-size:13px">آجل '+fmt(rest)+'</div>':'')+'</div></div>'}
-  else h+='<div class="item"><div><div class="n" style="color:#1b8a4b">دفعة</div><div class="s">'+timeStr(e.p.ts)+'</div></div><div><b>'+fmt(e.p.amount)+'</b> <button class="sm red" onclick="delPay('+e.p.id+','+cid+')">حذف</button></div></div>'});
+  else if(e.t==="c")h+='<div class="item"><div><div class="n" style="color:#a2700a">مبلغ على الحساب</div><div class="s">'+timeStr(e.c.ts)+(e.c.note?' · '+esc(e.c.note):'')+'</div></div><div><b>'+fmt(e.c.amount)+'</b> <button class="sm red" onclick="delCharge('+e.c.id+','+cid+')">حذف</button></div></div>';
+  else h+='<div class="item"><div><div class="n" style="color:#1b8a4b">دفعة</div><div class="s">'+timeStr(e.p.ts)+(e.p.note?' · '+esc(e.p.note):'')+'</div></div><div><b>'+fmt(e.p.amount)+'</b> <button class="sm red" onclick="delPay('+e.p.id+','+cid+')">حذف</button></div></div>'});
  h+='<div style="height:10px"></div>'+(c.phone?'<a class="btn" style="display:block;text-align:center;text-decoration:none;background:#25a244;border-radius:10px;padding:12px;color:#fff;font-weight:700;margin-bottom:8px" target="_blank" href="https://wa.me/'+(c.phone.replace(/\D/g,"").replace(/^0/,"2"))+'?text='+encodeURIComponent("أهلا "+c.name+"، المطلوب منكم عندنا: "+fmt(o)+" ج.م")+'">تذكير بالمبلغ واتساب</a>':'')+
  '<button class="btn gray" onclick="closeModal()">إغلاق</button><div style="height:8px"></div><button class="btn red" onclick="delCust('+cid+')">حذف العميل</button>';
  openModal(h)}
@@ -317,9 +320,48 @@ function delPhoto(cid){if(!confirm("حذف الصورة؟"))return;var c=cust(ci
 function editOld(cid){var c=cust(cid);pendPhoto=null;openModal('<h3>حساب قديم - '+esc(c.name)+'</h3><label>الحساب القديم (المبلغ اللي عليه من قبل)</label><input id="e_old" inputmode="decimal" value="'+(c.old||"")+'"><label>ملاحظات</label><textarea id="e_note" rows="3" style="width:100%">'+esc(c.note||"")+'</textarea>'+photoField().replace("صورة فاتورة قديمة (اختياري)",c.photo?"استبدال الصورة (اتركها فاضية للإبقاء عليها)":"صورة فاتورة قديمة (اختياري)")+'<button class="btn green" onclick="saveOld('+cid+')">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="custDetail('+cid+')">إلغاء</button>')}
 function saveOld(cid){var c=cust(cid);var a=r2(num(document.getElementById("e_old").value));var nt=document.getElementById("e_note").value.trim();var ph=pendPhoto;
  if(!commit(function(){if(a)c.old=a;else delete c.old;if(nt)c.note=nt;else delete c.note;if(ph)c.photo=ph}))return;render();custDetail(cid);toast("تم الحفظ")}
+var CC=[],ccSearch="",CCCID=0;
+function ccOpen(cid){CC=[];ccSearch="";CCCID=cid;ccRender()}
+function ccRender(){var cid=CCCID;var c=cust(cid);if(!c)return;
+ var list=S.items.filter(function(i){return !ccSearch||i.name.toLowerCase().indexOf(ccSearch.toLowerCase())>-1}).slice(0,25);
+ var tot=r2(CC.reduce(function(a,l){return a+l.qty*l.price},0));
+ var h='<h3>🧾 بضاعة على حساب '+esc(c.name)+'</h3><div class="s" style="margin-bottom:6px">الكمية بتخصم من المخزن، والمبلغ بيتسجل عليه آجل.</div>';
+ if(!CC.length)h+='<div class="empty">اختار صنف من تحت</div>';
+ CC.forEach(function(l,ix){var it=item(l.iid);h+='<div class="cart"><div class="row"><b style="flex:3">'+esc(l.name)+'</b><button class="sm red" style="flex:0 0 auto" onclick="ccRm('+ix+')">حذف</button></div><div class="row" style="margin-top:6px"><div class="qty"><button onclick="ccQty('+ix+',-1)">−</button><input inputmode="decimal" value="'+l.qty+'" onchange="ccSetQ('+ix+',this.value)"><button onclick="ccQty('+ix+',1)">+</button></div><div><label>سعر البيع</label><input inputmode="decimal" value="'+l.price+'" onchange="ccSetP('+ix+',this.value)" style="margin:0"></div><div style="text-align:left"><b>'+fmt(l.qty*l.price)+'</b></div></div><div class="s">المخزن: '+fmt(it.qty)+' → <b>'+fmt(r2(it.qty-l.qty))+'</b></div></div>'});
+ h+='<input id="cc_search" placeholder="🔍 ابحث باسم الصنف" value="'+esc(ccSearch)+'" oninput="ccSearch=this.value;ccRender();var e=document.getElementById(\'cc_search\');if(e){e.focus();try{e.setSelectionRange(e.value.length,e.value.length)}catch(x){}}">';
+ list.forEach(function(i){h+='<div class="item tap" onclick="ccAdd('+i.id+')"><div><div class="n">'+esc(i.name)+'</div><div class="s">متاح: '+fmt(i.qty)+' · بيع '+fmt(i.sell)+'</div></div><b>'+(i.sell>0?fmt(i.sell)+' ج':'بدون سعر')+'</b></div>'});
+ if(!list.length)h+='<div class="empty">لا يوجد صنف بهذا الاسم</div>';
+ h+='<div class="total">الإجمالي: '+money(tot)+'</div><button class="btn" style="background:#c98a00" onclick="ccSave()">سجّل '+fmt(tot)+' على الحساب</button><div style="height:8px"></div><button class="btn gray" onclick="custDetail('+cid+')">إلغاء</button>';
+ openModal(h)}
+function ccAdd(iid){var l=CC.find(function(x){return x.iid===iid});if(l)l.qty=r2(l.qty+1);else{var it=item(iid),p=it.sell;
+  for(var i=S.sales.length-1;i>=0;i--){var sa=S.sales[i];if(sa.cid!==CCCID)continue;var m=(sa.lines||[]).filter(function(x){return x.iid===iid})[0];if(m&&m.price>0){p=m.price;break}}
+  CC.push({iid:iid,name:it.name,qty:1,price:p})}ccRender()}
+function ccQty(ix,d){CC[ix].qty=r2(Math.max(0,CC[ix].qty+d));if(CC[ix].qty<=0)CC.splice(ix,1);ccRender()}
+function ccSetQ(ix,v){var q=num(v);if(q<=0)CC.splice(ix,1);else CC[ix].qty=q;ccRender()}
+function ccSetP(ix,v){CC[ix].price=Math.max(0,num(v));ccRender()}
+function ccRm(ix){CC.splice(ix,1);ccRender()}
+function ccSave(){var cid=CCCID;if(!CC.length){toast("اختار صنف الأول");return}
+ var tot=r2(CC.reduce(function(a,l){return a+l.qty*l.price},0));if(tot<=0){toast("سعر البيع صفر - اكتب السعر");return}
+ if(CC.some(function(l){return !(l.price>0)})){toast("فيه سطر سعره صفر - اكتب سعر لكل سطر");return}
+ var loss=CC.filter(function(l){var it=item(l.iid);return it&&it.buy>0&&l.price<it.buy});
+ if(loss.length&&!confirm("🔴 بتبيع بخسارة:\n"+loss.map(function(l){return "• "+l.name+" (شراء "+fmt(item(l.iid).buy)+" - بيع "+fmt(l.price)+")"}).join("\n")+"\n\nتكمل؟"))return;
+ for(var i=0;i<CC.length;i++){var it=item(CC[i].iid);if(CC[i].qty>it.qty){if(!confirm("الصنف «"+it.name+"» المتاح "+fmt(it.qty)+" والمطلوب "+fmt(CC[i].qty)+". تكمل والمخزن يبقى بالسالب؟"))return}}
+ if(!confirm("تسجيل بضاعة على حساب "+cust(cid).name+"؟\n"+CC.length+" صنف · الإجمالي "+fmt(tot)+" ج.م آجل\nالكميات هتخصم من المخزن"))return;
+ var src=CC.slice();var sid=0;
+ if(!commit(function(){var s={id:id(),ts:Date.now(),cid:cid,paid:0,lines:src.map(function(l){var it=item(l.iid);it.qty=r2(it.qty-l.qty);return{iid:l.iid,name:l.name,qty:l.qty,price:l.price,buy:it.buy}})};sid=s.id;S.sales.push(s)}))return;
+ CC=[];render();custDetail(cid);toast("اتسجلت على الحساب - المطلوب بقى "+fmt(owed(cid)))}
+function chargeModal(cid){openModal('<h3>➕ مبلغ على حساب '+esc(cust(cid).name)+'</h3><div class="s" style="margin-bottom:6px">مبلغ بس، من غير أصناف - المخزن مش هيتغير.</div><label>المبلغ</label><input id="ch_amt" inputmode="decimal" placeholder="مثال: 200"><label>ملاحظة (اختياري) - مثلا الأصناف اللي خدها</label><input id="ch_note" placeholder="بضاعة - 3 لمبات"><label>التاريخ</label><input id="ch_date" type="date" value="'+dayKey(Date.now())+'"><div class="s">المبلغ ده بيتضاف على اللي عليه. مش بيدخل في الأرباح.</div><div style="height:8px"></div><button class="btn" style="background:#c98a00" onclick="saveCharge('+cid+')">أضف على الحساب</button><div style="height:8px"></div><button class="btn gray" onclick="custDetail('+cid+')">إلغاء</button>')}
+function saveCharge(cid){var a=r2(num(document.getElementById("ch_amt").value));if(a<=0){toast("اكتب المبلغ");return}var nt=document.getElementById("ch_note").value.trim();var dt=document.getElementById("ch_date").value;var ts=/^\d{4}-\d{2}-\d{2}$/.test(dt)?dateTs(dt):Date.now();
+ if(!commit(function(){ens();if(!S.charges)S.charges=[];S.charges.push({id:id(),cid:cid,ts:ts,amount:a,note:nt})}))return;
+ render();custDetail(cid);toast("اتضاف "+fmt(a)+" - المطلوب بقى "+fmt(owed(cid)))}
+function delCharge(rid,cid){if(!confirm("حذف المبلغ ده من الحساب؟"))return;if(!commit(function(){S.charges=A("charges").filter(function(x){return x.id!==rid})}))return;render();custDetail(cid)}
+function payModal(cid){openModal('<h3>💵 سدّد من '+esc(cust(cid).name)+'</h3><label>المبلغ المدفوع</label><input id="py_amt" inputmode="decimal"><label>ملاحظة (اختياري)</label><input id="py_note"><label>التاريخ</label><input id="py_date" type="date" value="'+dayKey(Date.now())+'"><div style="height:8px"></div><button class="btn green" onclick="savePay2('+cid+')">تسجيل الدفعة</button><div style="height:8px"></div><button class="btn gray" onclick="custDetail('+cid+')">إلغاء</button>')}
+function savePay2(cid){var a=r2(num(document.getElementById("py_amt").value));if(a<=0){toast("اكتب المبلغ");return}var nt=document.getElementById("py_note").value.trim();var dt=document.getElementById("py_date").value;var ts=/^\d{4}-\d{2}-\d{2}$/.test(dt)?dateTs(dt):Date.now();
+ if(!commit(function(){ens();S.payments.push({id:id(),ts:ts,cid:cid,amount:a,note:nt})}))return;
+ render();custDetail(cid);toast("تم تسجيل الدفعة - المطلوب بقى "+fmt(owed(cid)))}
 function addPay(cid){var a=num(document.getElementById("pay_amt").value);if(a<=0){toast("اكتب المبلغ");return}if(!commit(function(){S.payments.push({id:id(),ts:Date.now(),cid:cid,amount:r2(a)})}))return;render();custDetail(cid);toast("تم تسجيل الدفعة")}
 function delPay(pid,cid){if(!confirm("حذف الدفعة؟"))return;if(!commit(function(){S.payments=S.payments.filter(function(p){return p.id!==pid})}))return;render();custDetail(cid)}
-function delCust(cid){if(owed(cid)!==0&&!confirm("العميل عليه رصيد غير صفر. حذف برضه؟"))return;if(!confirm("متأكد من حذف العميل؟ فواتيره هتتحول لنقدي."))return;if(!commit(function(){S.sales.forEach(function(s){if(s.cid===cid)s.cid=null});S.payments=S.payments.filter(function(p){return p.cid!==cid});S.customers=S.customers.filter(function(c){return c.id!==cid})}))return;closeModal();render()}
+function delCust(cid){if(owed(cid)!==0&&!confirm("العميل عليه رصيد غير صفر. حذف برضه؟"))return;if(!confirm("متأكد من حذف العميل؟ فواتيره هتتحول لنقدي."))return;if(!commit(function(){S.sales.forEach(function(s){if(s.cid===cid)s.cid=null});S.payments=S.payments.filter(function(p){return p.cid!==cid});S.charges=A("charges").filter(function(x){return x.cid!==cid});S.customers=S.customers.filter(function(c){return c.id!==cid})}))return;closeModal();render()}
 
 /* ---------- نسخ احتياطي ---------- */
 function vMore(){
