@@ -213,7 +213,7 @@ function vTodayBase(){
  return h+'</div>';
 }
 
-function vToday(){return dashExp()+vTodayBase()}
+function vToday(){return dashExp()+'<button class="btn" onclick="quickSale()">➕ بيعة بتاريخ (تنزل من المخزن)</button><div style="height:8px"></div>'+vTodayBase()+salesAllHtml()}
 
 /* ---------- إشعارات ---------- */
 function notifSupported(){return ("Notification" in window)&&("serviceWorker" in navigator)}
@@ -240,6 +240,56 @@ function lowAlert(){var n=lowItems().length;if(!n)return '';var k=dayKey(Date.no
  return '<div class="card" style="background:#fff4e0;border:1px solid #e0a030"><h3>⚠️ أصناف محتاجة تنزيل كمية ('+n+')</h3><div class="s" style="margin-bottom:6px">'+names+'</div><div class="s" style="margin-bottom:8px">دي الأصناف اللي وصلت لحد التنبيه ('+fmt(S.settings.low)+' أو أقل).</div><button class="btn" style="background:#c98a00" onclick="showLow()">اعرض الأصناف ('+n+')</button><div style="height:8px"></div>'+(pm==="granted"?'<div class="s">🔔 الإشعارات مفعّلة'+(S.periodicOK===false?' (المتصفح مش بيدعم التذكير التلقائي - هتشوف الكارت ده كل يوم تفتح فيه البرنامج)':'')+'</div>':'<button class="btn" onclick="enableNotif()">🔔 فعّل الإشعارات</button><div style="height:8px"></div>')+'<button class="btn gray" onclick="hideLow()">إخفاء النهارده</button></div>'}
 function hideLow(){if(!commit(function(){S.lowHideDay=dayKey(Date.now())}))return;render();toast("اتخفت لحد بكرة")}
 function showLow(){lowOnly=true;nop=false;tab="items";render();window.scrollTo(0,0)}
+
+/* ---------- المبيعات: كل الفواتير + تعديل التاريخ + بيعة بتاريخ ---------- */
+var salesQ="",QS=[],qsSearch="",qsDate="";
+function salesAllHtml(){var q=salesQ;
+ var list=S.sales.filter(function(s){return !q||dayKey(s.ts)===q}).slice().sort(function(a,b){return b.ts-a.ts});
+ var tot=list.reduce(function(a,s){return a+saleTotal(s)},0);
+ var h='<div class="card"><h3>🧾 كل المبيعات</h3><div class="row"><div><label>اعرض يوم معين</label><input id="sq_date" type="date" value="'+esc(q)+'" onchange="salesQ=this.value;render()"></div><div style="display:flex;align-items:flex-end"><button class="btn gray" onclick="salesQ=\'\';render()">كل الأيام</button></div></div><div class="s">'+list.length+' فاتورة · إجمالي '+money(tot)+'</div>';
+ list.slice(0,300).forEach(function(s){var c=s.cid?cust(s.cid):null;
+  h+='<div class="item tap" onclick="saleModal('+s.id+')"><div><div class="n">'+dayKey(s.ts)+' · '+timeStr(s.ts).slice(11)+(c?' · '+esc(c.name):' · نقدي')+'</div><div class="s">'+s.lines.length+' صنف'+(s.lines.some(function(l){return l.nc})?' · تكلفة غير معروفة':'')+(s.paid<saleTotal(s)?' · <span class="low">آجل '+fmt(r2(saleTotal(s)-s.paid))+'</span>':'')+'</div></div><b>'+fmt(saleTotal(s))+'</b></div>'});
+ if(!list.length)h+='<div class="empty">مفيش فواتير في اليوم ده</div>';
+ return h+'</div>'}
+function saleModal(sid){var s=S.sales.find(function(x){return x.id===sid});if(!s)return;
+ var c=s.cid?cust(s.cid):null;
+ var h='<h3>فاتورة '+s.id+'</h3><div class="s" style="margin-bottom:6px">'+dayKey(s.ts)+' · '+timeStr(s.ts).slice(11)+(c?' · '+esc(c.name):' · نقدي')+'</div><div class="rec">'+esc(receiptText(s))+'</div>';
+ h+='<label>تاريخ الفاتورة</label><input id="sm_date" type="date" value="'+dayKey(s.ts)+'"><button class="btn" style="background:#c98a00" onclick="saleDateSave('+s.id+')">حفظ التاريخ</button>';
+ h+='<div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إغلاق</button><div style="height:8px"></div><button class="btn red" onclick="delSale('+s.id+')">إلغاء الفاتورة (الكميات ترجع للمخزن)</button>';
+ openModal(h)}
+function saleDateSave(sid){var s=S.sales.find(function(x){return x.id===sid});if(!s)return;
+ var dt=document.getElementById("sm_date").value;if(!/^\d{4}-\d{2}-\d{2}$/.test(dt)){toast("تاريخ غلط");return}
+ var old=dayKey(s.ts);if(dt===old){closeModal();toast("التاريخ زي ما هو");return}
+ if(!commit(function(){s.ts=dateTs(dt)}))return;
+ closeModal();render();toast("التاريخ اتغير من "+old+" لـ "+dt)}
+function quickSale(){QS=[];qsSearch="";qsDate=dayKey(Date.now());qsRender()}
+function qsRender(){var list=S.items.filter(function(i){return !qsSearch||i.name.toLowerCase().indexOf(qsSearch.toLowerCase())>-1}).slice(0,25);
+ var tot=r2(QS.reduce(function(a,l){return a+l.qty*l.price},0));
+ var h='<h3>➕ بيعة بتاريخ</h3><div class="s" style="margin-bottom:6px">اكتب الصنف، حدد التاريخ، والكمية هتنزل من المخزن.</div>';
+ h+='<label>تاريخ البيع</label><input id="qs_date" type="date" value="'+esc(qsDate)+'" onchange="qsDate=this.value;qsRender()">';
+ if(!QS.length)h+='<div class="empty">اختار صنف من تحت</div>';
+ QS.forEach(function(l,ix){var it=item(l.iid);h+='<div class="cart"><div class="row"><b style="flex:3">'+esc(l.name)+'</b><button class="sm red" style="flex:0 0 auto" onclick="qsRm('+ix+')">حذف</button></div><div class="row" style="margin-top:6px"><div class="qty"><button onclick="qsQty('+ix+',-1)">−</button><input inputmode="decimal" value="'+l.qty+'" onchange="qsSetQ('+ix+',this.value)"><button onclick="qsQty('+ix+',1)">+</button></div><div><label>سعر البيع</label><input inputmode="decimal" value="'+l.price+'" onchange="qsSetP('+ix+',this.value)" style="margin:0"></div><div style="text-align:left"><b>'+fmt(l.qty*l.price)+'</b></div></div><div class="s">المخزن: '+fmt(it.qty)+' → <b>'+fmt(r2(it.qty-l.qty))+'</b></div></div>'});
+ h+='<input id="qs_search" placeholder="🔍 ابحث باسم الصنف" value="'+esc(qsSearch)+'" oninput="qsSearch=this.value;qsRender();var e=document.getElementById(\'qs_search\');if(e){e.focus();try{e.setSelectionRange(e.value.length,e.value.length)}catch(x){}}">';
+ list.forEach(function(i){h+='<div class="item tap" onclick="qsAdd('+i.id+')"><div><div class="n">'+esc(i.name)+'</div><div class="s">متاح: '+fmt(i.qty)+' · بيع '+fmt(i.sell)+'</div></div><b>'+(i.sell>0?fmt(i.sell)+' ج':'بدون سعر')+'</b></div>'});
+ if(!list.length)h+='<div class="empty">لا يوجد صنف بهذا الاسم</div>';
+ h+='<div class="total">الإجمالي: '+money(tot)+'</div><button class="btn green" onclick="qsSave()">سجّل البيعة ('+fmt(tot)+' ج.م)</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>';
+ openModal(h)}
+function qsAdd(iid){var l=QS.find(function(x){return x.iid===iid});if(l)l.qty=r2(l.qty+1);else{var it=item(iid);QS.push({iid:iid,name:it.name,qty:1,price:it.sell})}qsRender()}
+function qsQty(ix,d){QS[ix].qty=r2(Math.max(0,QS[ix].qty+d));if(QS[ix].qty<=0)QS.splice(ix,1);qsRender()}
+function qsSetQ(ix,v){var q=num(v);if(q<=0)QS.splice(ix,1);else QS[ix].qty=q;qsRender()}
+function qsSetP(ix,v){QS[ix].price=Math.max(0,num(v));qsRender()}
+function qsRm(ix){QS.splice(ix,1);qsRender()}
+function qsSave(){if(!QS.length){toast("اختار صنف الأول");return}
+ var dt=document.getElementById("qs_date").value;if(!/^\d{4}-\d{2}-\d{2}$/.test(dt)){toast("اكتب تاريخ صحيح");return}
+ var tot=r2(QS.reduce(function(a,l){return a+l.qty*l.price},0));if(tot<=0){toast("سعر البيع صفر - اكتب السعر");return}
+ if(QS.some(function(l){return !(l.price>0)})){toast("فيه سطر سعره صفر - اكتب سعر لكل سطر");return}
+ var loss=QS.filter(function(l){var it=item(l.iid);return it&&it.buy>0&&l.price<it.buy});
+ if(loss.length&&!confirm("🔴 بتبيع بخسارة:\n"+loss.map(function(l){return "• "+l.name+" (شراء "+fmt(item(l.iid).buy)+" - بيع "+fmt(l.price)+")"}).join("\n")+"\n\nتكمل؟"))return;
+ for(var i=0;i<QS.length;i++){var it=item(QS[i].iid);if(QS[i].qty>it.qty){if(!confirm("الصنف «"+it.name+"» المتاح "+fmt(it.qty)+" والمطلوب "+fmt(QS[i].qty)+". تكمل والمخزن يبقى بالسالب؟"))return}}
+ if(!confirm("تسجيل بيعة بتاريخ "+dt+"؟\n"+QS.length+" صنف · الإجمالي "+fmt(tot)+" ج.م\nالكميات هتخصم من المخزن"))return;
+ var src=QS.slice();var sid=0;
+ if(!commit(function(){var s={id:id(),ts:dateTs(dt),cid:null,paid:tot,lines:src.map(function(l){var it=item(l.iid);it.qty=r2(it.qty-l.qty);return{iid:l.iid,name:l.name,qty:l.qty,price:l.price,buy:it.buy}})};sid=s.id;S.sales.push(s)}))return;
+ QS=[];closeModal();render();toast("اتسجلت بتاريخ "+dt);saleModal(sid)}
 
 /* ---------- الأصناف ---------- */
 function vItems(){
