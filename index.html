@@ -85,7 +85,7 @@ th{background:#eef2f5;padding:8px 6px;border-bottom:1px solid #cfd8e0}
 var KEY="cashier_v1";var LOADWARN="";
 var S=load();
 var tab="home";
-var cart=[],cartCust="",cartPaid="",cartPaidTouched=false,search="",itemSearch="",custQ="";
+var cart=[],cartCust="",cartPaid="",cartPaidTouched=false,search="",itemSearch="",custQ="",saleDate="";
 function load(){var raw=null;try{raw=localStorage.getItem(KEY)}catch(e){LOADWARN="storage"}
  if(raw){try{var d=JSON.parse(raw);if(d&&d.items)return d}catch(e){}
   LOADWARN="corrupt";try{localStorage.setItem(KEY+"_corrupt_"+Date.now(),raw)}catch(e){}}
@@ -146,6 +146,8 @@ function vPos(){
   h+='<div class="total" id="ptotal">الإجمالي: '+money(tot)+'</div>'+
   '<label>المدفوع (اتركه كامل لو نقدي، اكتب أقل لو الباقي آجل)</label><input id="ppaid" inputmode="decimal" value="'+esc(paidVal)+'" oninput="cartPaid=this.value;cartPaidTouched=true;upRest()">'+
   '<div id="prest" style="margin-bottom:8px"></div>'+
+  '<div><label>تاريخ البيع</label><input id="sdate" type="date" value="'+(saleDate||dayKey(Date.now()))+'" onchange="saleDate=this.value;render()"></div>'+
+  (saleDate&&saleDate!==dayKey(Date.now())?'<div class="low" style="background:#fdecc8;color:#7a5200;border-radius:8px;padding:6px;margin-bottom:8px">⚠️ الفاتورة دي هتتسجل بتاريخ '+esc(saleDate)+' مش النهارده. لو مش قاصد، رجّع التاريخ للنهارده.</div>':'')+
   '<div class="row"><button class="btn green" onclick="finishSale()">✅ إتمام البيع</button><button class="btn gray" style="flex:0 0 90px" onclick="clearCart()">مسح</button></div>';
  }
  h+='</div><div class="card"><h3>الأصناف</h3>'+catChips(pcat,'setPcat')+'<input placeholder="🔍 ابحث باسم الصنف" value="'+esc(search)+'" oninput="search=this.value;renderKeep(\'psearch\')" id="psearch">';
@@ -168,7 +170,8 @@ function setPrice(ix,v){cart[ix].price=Math.max(0,num(v));cartPaidTouched=false;
 function rmLine(ix){cart.splice(ix,1);cartPaidTouched=false;render()}
 function clearCart(){cart=[];cartPaidTouched=false;cartPaid="";render()}
 function finishSale(){
- if(!cart.length)return;var tot=cartTotal();var paid=num(document.getElementById("ppaid").value);if(paid<0)paid=0;
+ if(!cart.length)return;var dt=(saleDate||dayKey(Date.now()));if(!/^\d{4}-\d{2}-\d{2}$/.test(dt)){toast("التاريخ غلط");return}
+ var tot=cartTotal();var paid=num(document.getElementById("ppaid").value);if(paid<0)paid=0;
  var cid=cartCust?Number(cartCust):null;
  for(var i=0;i<cart.length;i++){var it=item(cart[i].iid);if(cart[i].qty>it.qty){if(!confirm("الصنف «"+it.name+"» المتاح منه "+it.qty+" والمطلوب "+cart[i].qty+". تكمل البيع والمخزن يبقى بالسالب؟"))return}}
  for(var j=0;j<cart.length;j++){if(cart[j].price<=0&&!confirm('الصنف «'+cart[j].name+'» سعره صفر. تكمل البيع بدون سعر؟'))return}
@@ -178,8 +181,8 @@ function finishSale(){
  if(ez.length&&!confirm("⚠️ بتبيع بسعر الشراء، مفيش ربح:\n"+ez.map(function(l){return "• "+l.name}).join("\n")+"\n\nتكمل البيع؟"))return;
  if(paid<tot&&!cid){toast("الباقي آجل: اختار عميل الأول أو اكتب المدفوع كامل");return}
  if(paid>tot)paid=tot;
- var sid=0;var ok=commit(function(){var s={id:id(),ts:Date.now(),cid:cid,paid:r2(paid),lines:cart.map(function(l){var it=item(l.iid);it.qty=r2(it.qty-l.qty);return{iid:l.iid,name:l.name,qty:l.qty,price:l.price,buy:it.buy}})};sid=s.id;S.sales.push(s)});
- if(!ok)return;var s={id:sid};cart=[];cartCust="";cartPaidTouched=false;cartPaid="";search="";render();showReceipt(sid);
+ var sid=0;var ok=commit(function(){var s={id:id(),ts:dateTs(dt),cid:cid,paid:r2(paid),lines:cart.map(function(l){var it=item(l.iid);it.qty=r2(it.qty-l.qty);return{iid:l.iid,name:l.name,qty:l.qty,price:l.price,buy:it.buy}})};sid=s.id;S.sales.push(s)});
+ if(!ok)return;var s={id:sid};cart=[];cartCust="";cartPaidTouched=false;cartPaid="";search="";saleDate="";render();showReceipt(sid);
 }
 function receiptText(s){var c=s.cid?cust(s.cid):null;var t=(S.settings.shop||"فاتورة")+"\n"+timeStr(s.ts)+" | رقم "+s.id+"\n"+(c?"العميل: "+c.name+"\n":"")+"------------------\n";
  s.lines.forEach(function(l){t+=l.name+"\n   "+l.qty+" × "+fmt(l.price)+" = "+fmt(l.qty*l.price)+"\n"});
