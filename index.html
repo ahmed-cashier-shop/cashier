@@ -109,12 +109,12 @@ function item(i){return S.items.find(function(x){return x.id===i})}
 function cust(i){return S.customers.find(function(x){return x.id===i})}
 function saleTotal(s){return s.lines.reduce(function(a,l){return a+l.qty*l.price},0)}
 function saleProfit(s){return s.lines.reduce(function(a,l){return a+(l.nc?0:l.qty*(l.price-l.buy))},0)}
-function owed(cid){var o=0;S.sales.forEach(function(s){if(s.cid===cid)o+=saleTotal(s)-s.paid});S.payments.forEach(function(p){if(p.cid===cid)o-=p.amount});A("charges").forEach(function(x){if(x.cid===cid)o+=x.amount});var cc=cust(cid);if(cc&&cc.old)o+=cc.old;return r2(o)}
+function owed(cid){var o=0;S.sales.forEach(function(s){if(s.cid===cid)o+=saleTotal(s)-s.paid});S.payments.forEach(function(p){if(p.cid===cid)o-=p.amount});A("charges").forEach(function(x){if(x.cid===cid)o+=x.amount});var cc=cust(cid);if(cc&&cc.old)o+=cc.old;(S.returns||[]).forEach(function(r){if(r.cid===cid)o-=r.credit||0});return r2(o)}
 function custBought(cid){return S.sales.filter(function(s){return s.cid===cid}).reduce(function(a,s){return a+saleTotal(s)},0)}
 function todaySales(){var k=dayKey(Date.now());return S.sales.filter(function(s){return dayKey(s.ts)===k})}
 function soldToday(iid){var q=0;todaySales().forEach(function(s){s.lines.forEach(function(l){if(l.iid===iid)q+=l.qty})});return q}
 
-var TABS=[["home","🏠","الرئيسية"],["pos","🛒","كاشير"],["today","📊","اليوم"],["items","📦","الأصناف"],["cust","👥","العملاء"],["exp","💸","مصروفات"],["team","🧑‍🔧","موظفين وموردين"],["more","💾","نسخ احتياطي"]];
+var TABS=[["home","🏠","الرئيسية"],["pos","🛒","كاشير"],["today","🧾","المبيعات"],["items","📦","الأصناف"],["cust","👥","العملاء"],["exp","💸","مصروفات"],["team","🧑‍🔧","موظفين وموردين"],["more","💾","نسخ احتياطي"]];
 function render(){
  document.getElementById("hdate").textContent=dayKey(Date.now());
  document.getElementById("nav").innerHTML=TABS.map(function(t){return '<button class="'+(t[0]===tab?"on":"")+'" onclick="go(\''+t[0]+'\')"><b>'+t[1]+'</b>'+t[2]+'</button>'}).join("");
@@ -130,7 +130,7 @@ function cartTotal(){return r2(cart.reduce(function(a,l){return a+l.qty*l.price}
 function vPos(){
  var tot=cartTotal();
  var paidVal=cartPaidTouched?cartPaid:String(tot);
- var matches=S.items.filter(function(i){return (!pcat||catOf(i)===pcat)&&(!search||i.name.toLowerCase().indexOf(search.toLowerCase())>-1)});
+ var matches=[];
  var h='<div class="card"><label>العميل</label><select id="pcust" onchange="cartCust=this.value;render()">'+
   '<option value="">نقدي (بدون عميل)</option>'+S.customers.map(function(c){return '<option value="'+c.id+'"'+(String(c.id)===String(cartCust)?" selected":"")+'>'+esc(c.name)+(owed(c.id)>0?" (عليه "+fmt(owed(c.id))+")":"")+'</option>'}).join("")+
   '</select><button class="sm" onclick="addCustomer(true)">+ عميل جديد</button></div>';
@@ -150,15 +150,21 @@ function vPos(){
   (saleDate&&saleDate!==dayKey(Date.now())?'<div class="low" style="background:#fdecc8;color:#7a5200;border-radius:8px;padding:6px;margin-bottom:8px">⚠️ الفاتورة دي هتتسجل بتاريخ '+esc(saleDate)+' مش النهارده. لو مش قاصد، رجّع التاريخ للنهارده.</div>':'')+
   '<div class="row"><button class="btn green" onclick="finishSale()">✅ إتمام البيع</button><button class="btn gray" style="flex:0 0 90px" onclick="clearCart()">مسح</button></div>';
  }
- h+='</div><div class="card"><h3>الأصناف</h3>'+catChips(pcat,'setPcat')+'<input placeholder="🔍 ابحث باسم الصنف" value="'+esc(search)+'" oninput="search=this.value;renderKeep(\'psearch\')" id="psearch">';
- if(!S.items.length)h+='<div class="empty">مفيش أصناف لسه. روح تبويب «الأصناف» وضيف أول صنف.</div>';
- matches.slice(0,60).forEach(function(i){h+='<div class="item tap" onclick="addToCart('+i.id+')"><div><div class="n">'+esc(i.name)+'</div><div class="s">متاح: <span class="'+(i.qty<=0?"low":"")+'">'+i.qty+'</span></div></div>'+(i.sell>0?'<b>'+fmt(i.sell)+' ج</b>':'<span class="tag red">بدون سعر</span>')+'</div>'});
- if(matches.length>60)h+='<div class="empty">يظهر أول 60 صنف من '+matches.length+'. اكتب في البحث لتضييق النتائج</div>';
- if(S.items.length&&!matches.length)h+='<div class="empty">لا يوجد صنف بهذا الاسم</div>';
+ h+='</div><div class="card"><h3>الأصناف</h3>'+catChips(pcat,'setPcat')+'<input placeholder="🔍 ابحث باسم الصنف" value="'+esc(search)+'" oninput="posSearch(this.value)" id="psearch"><div id="pos_list">'+posListHtml()+'</div>';
  h+='</div>';
  setTimeout(upRest,0);
  return h;
 }
+function posListHtml(){var q=String(search||"").toLowerCase();
+ var matches=S.items.filter(function(i){return (!pcat||catOf(i)===pcat)&&(!q||i.name.toLowerCase().indexOf(q)>-1)});
+ var h="";
+ if(!S.items.length)h+='<div class="empty">مفيش أصناف لسه. روح تبويب «الأصناف» وضيف أول صنف.</div>';
+ matches.slice(0,60).forEach(function(i){h+='<div class="item tap" onclick="addToCart('+i.id+')"><div><div class="n">'+esc(i.name)+'</div><div class="s">متاح: <span class="'+(i.qty<=0?"low":"")+'">'+i.qty+'</span></div></div>'+(i.sell>0?'<b>'+fmt(i.sell)+' ج</b>':'<span class="tag red">بدون سعر</span>')+'</div>'});
+ if(matches.length>60)h+='<div class="empty">يظهر أول 60 صنف من '+matches.length+'. اكتب في البحث لتضييق النتائج</div>';
+ if(S.items.length&&!matches.length)h+='<div class="empty">لا يوجد صنف بهذا الاسم</div>';
+ return h}
+var posT=0;
+function posSearch(v){search=v;clearTimeout(posT);posT=setTimeout(function(){var el=document.getElementById("pos_list");if(el)el.innerHTML=posListHtml()},90)}
 function renderKeep(elid){var el=document.getElementById(elid);var pos=el.selectionStart;render();var e2=document.getElementById(elid);e2.focus();try{e2.setSelectionRange(pos,pos)}catch(e){}}
 function upRest(){var el=document.getElementById("prest");if(!el)return;var tot=cartTotal(),p=num((document.getElementById("ppaid")||{}).value);var r=r2(tot-p);
  el.innerHTML=r>0?'<span class="tag red">الباقي على العميل (آجل): '+fmt(r)+' ج</span>'+(cartCust?'':' <span class="tag">اختار عميل علشان يتسجل الآجل</span>'):(r<0?'<span class="tag">المدفوع أكبر من الإجمالي</span>':'<span class="tag grn">مدفوع بالكامل</span>')}
@@ -191,31 +197,219 @@ function receiptText(s){var c=s.cid?cust(s.cid):null;var t=(S.settings.shop||"ف
 function showReceipt(sid){var s=S.sales.find(function(x){return x.id===sid});var txt=receiptText(s);var c=s.cid?cust(s.cid):null;
  var ph=c&&c.phone?c.phone.replace(/\D/g,""):"";if(ph.indexOf("0")===0)ph="2"+ph;
  openModal('<h3>✅ تم البيع</h3><div class="rec">'+esc(txt)+'</div><div style="height:8px"></div><a class="btn" style="display:block;text-align:center;text-decoration:none;background:#25a244;border-radius:10px;padding:12px;color:#fff;font-weight:700" href="https://wa.me/'+ph+'?text='+encodeURIComponent(txt)+'" target="_blank">إرسال الفاتورة واتساب</a><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إغلاق</button>')}
-function delSale(sid){var s=S.sales.find(function(x){return x.id===sid});if(!s||!confirm("إلغاء هذه الفاتورة؟ الكميات هترجع للمخزن."))return;
+function delSale(sid){var s=S.sales.find(function(x){return x.id===sid});if(!s)return;
+ var rr=(S.returns||[]).filter(function(r){return r.sid===sid});
+ if(rr.length){toast("الفاتورة عليها "+rr.length+" مرتجع - امسح المرتجع الأول");return}
+ if(!confirm("إلغاء هذه الفاتورة؟ الكميات هترجع للمخزن."))return;
  if(!commit(function(){s.lines.forEach(function(l){var it=item(l.iid);if(it)it.qty=r2(it.qty+l.qty)});S.sales=S.sales.filter(function(x){return x.id!==sid})}))return;closeModal();render();toast("تم إلغاء الفاتورة")}
-
 /* ---------- اليوم ---------- */
 function vTodayBase(){
- var ts=todaySales();var tot=0,pr=0,cash=0,cr=0;ts.forEach(function(s){var t=saleTotal(s);tot+=t;pr+=saleProfit(s);cash+=s.paid;cr+=t-s.paid});
- var colToday=0;S.payments.forEach(function(p){if(dayKey(p.ts)===dayKey(Date.now()))colToday+=p.amount});
+ var kd=dayKey(Date.now());var rs=retsOn(kd);var rTot=retSum(rs),rPr=r2(rs.reduce(function(a,r){return a+retMargin(r)},0)),rCash=retCashSum(rs),rCr=retCreditSum(rs);
+ var ts=todaySales();var gross=0,pr=-rPr,cash=-rCash,cr=-rCr;
+ ts.forEach(function(s){var t=saleTotal(s);gross+=t;pr+=saleProfit(s);cash+=s.paid;cr+=t-s.paid});
+ gross=r2(gross);pr=r2(pr);cash=r2(cash);cr=r2(cr);
+ var colToday=0;S.payments.forEach(function(p){if(dayKey(p.ts)===kd)colToday+=p.amount});
  var debt=0;S.customers.forEach(function(c){var o=owed(c.id);if(o>0)debt+=o});
- var h='<div class="stats"><div class="stat b"><span>مبيعات اليوم</span><b>'+money(tot)+'</b></div><div class="stat g"><span>ربح اليوم</span><b>'+money(pr)+'</b></div>'+
- '<div class="stat"><span>عدد الفواتير</span><b>'+ts.length+'</b></div><div class="stat"><span>المقبوض النقدي (بيع + تحصيل)</span><b>'+money(cash+colToday)+'</b></div>'+
+ var h='<div class="stats"><div class="stat b"><span>مبيعات اليوم</span><b>'+money(gross)+'</b></div><div class="stat g"><span>ربح اليوم</span><b>'+money(pr)+'</b></div>'+
+ '<div class="stat"><span>عدد الفواتير</span><b>'+ts.length+'</b></div><div class="stat r"><span>مرتجعات النهارده'+(rs.length?' ('+rs.length+')':'')+'</span><b>'+(rTot?'−'+fmt(rTot)+' ج.م':'0 ج.م')+'</b></div>'+
+ '<div class="stat"><span>المقبوض النقدي (بيع + تحصيل − مرتجعات)</span><b>'+money(r2(cash+colToday))+'</b></div>'+
  '<div class="stat r"><span>آجل النهارده</span><b>'+money(cr)+'</b></div><div class="stat r"><span>إجمالي ديون العملاء</span><b>'+money(debt)+'</b></div></div>';
+ if(rs.length)h+='<div class="card" style="background:#fff4e0;border:1px solid #e0a030"><b>↩️ مرتجعات النهارده: '+rs.length+' · '+money(rTot)+'</b><div class="s" style="margin-top:4px">المرتجعات نزلت من ربح اليوم ومن الكاش (أو من حساب العميل لو البيعة كانت آجل). مبيعات اليوم فوق بتاعة فواتير النهارده بس، والمرتجع متسجل في كارت «المرتجعات» تحت.</div></div>';
  var m={};ts.forEach(function(s){s.lines.forEach(function(l){var k=l.iid;m[k]=m[k]||{name:l.name,q:0,v:0,p:0};m[k].q+=l.qty;m[k].v+=l.qty*l.price;if(!l.nc)m[k].p+=l.qty*(l.price-l.buy)})});
+ rs.forEach(function(r){r.lines.forEach(function(l){var k=l.iid;if(!m[k])return;m[k].q=r2(m[k].q-l.qty);m[k].v=r2(m[k].v-l.qty*l.price);if(!l.nc)m[k].p=r2(m[k].p-l.qty*(l.price-l.buy))})});
  var ncN=0;ts.forEach(function(s){s.lines.forEach(function(l){if(l.nc)ncN++})});if(ncN)h+='<div class="card" style="background:#fdecc8;border:1px solid #c98a00"><b>⚠️ ربح اليوم ناقص.</b> فيه '+ncN+' سطر جايين من فاتورة مستوردة ومسجلين من غير تكلفة، فمش داخلين في حساب الربح. المبيعات نفسها كاملة.</div>';
- h+='<div class="card"><h3>المباع اليوم (حسب الصنف)</h3>';var ks=Object.keys(m);
- if(!ks.length)h+='<div class="empty">لسه مفيش مبيعات النهارده</div>';else{h+='<table><tr><th>الصنف</th><th>الكمية</th><th>المبلغ</th><th>الربح</th></tr>'+ks.map(function(k){var x=m[k];return '<tr><td>'+esc(x.name)+'</td><td>'+fmt(x.q)+'</td><td>'+fmt(x.v)+'</td><td>'+fmt(x.p)+'</td></tr>'}).join("")+'</table>'}
+ h+='<div class="card"><h3>المباع اليوم (حسب الصنف)'+(rs.length?' بعد المرتجعات':'')+'</h3>';var ks=Object.keys(m);
+ if(!ks.length)h+='<div class="empty">لسه مفيش مبيعات النهارده</div>';
+ else{h+='<table><tr><th>الصنف</th><th>الكمية</th><th>المبلغ</th><th>الربح</th></tr>'+ks.map(function(k){var x=m[k];return '<tr><td>'+esc(x.name)+'</td><td>'+fmt(x.q)+'</td><td>'+fmt(x.v)+'</td><td>'+fmt(x.p)+'</td></tr>'}).join("")+'</table>'}
  h+='</div><div class="card"><h3>فواتير اليوم</h3>';
  if(!ts.length)h+='<div class="empty">—</div>';
  ts.slice().reverse().forEach(function(s){var c=s.cid?cust(s.cid):null;var rest=r2(saleTotal(s)-s.paid);
   h+='<div class="item tap" onclick="showReceipt('+s.id+')"><div><div class="n">'+(c?esc(c.name):"نقدي")+'</div><div class="s">'+timeStr(s.ts).slice(11)+' · '+s.lines.length+' صنف'+(rest>0?' · <span class="low">آجل '+fmt(rest)+'</span>':'')+'</div></div><b>'+fmt(saleTotal(s))+'</b></div>'});
- return h+'</div>';
-}
+ return h+'</div>'}
+var RQ=null;
+function RETS(){return S.returns||[]}
+function retAmt(r){return r2(r.lines.reduce(function(a,l){return a+l.qty*l.price},0))}
+function retQtyOf(sid,iid){var q=0;RETS().forEach(function(r){if(r.sid===sid)r.lines.forEach(function(l){if(l.iid===iid)q+=l.qty})});return r2(q)}
+function retsOn(k){return RETS().filter(function(r){return dayKey(r.ts)===k})}
+function retsPer(per){return RETS().filter(function(r){return inPer(r.ts,per)})}
+function retSum(rs){return r2(rs.reduce(function(a,r){return a+retAmt(r)},0))}
+function retMargin(r){return r2(r.lines.reduce(function(a,l){return a+(l.nc?0:l.qty*(l.price-l.buy))},0))}
+function retMarginPer(per){return r2(retsPer(per).reduce(function(a,r){return a+retMargin(r)},0))}
+function retCashSum(rs){return r2(rs.reduce(function(a,r){return a+(r.cash||0)},0))}
+function retCreditSum(rs){return r2(rs.reduce(function(a,r){return a+(r.credit||0)},0))}
+function bucketQty(iid){var q=0;RETS().forEach(function(r){r.lines.forEach(function(l){if(l.iid===iid&&l.dest==="bucket"&&!l.moved)q+=l.qty})});return r2(q)}
+function bucketList(){var m={};RETS().forEach(function(r){r.lines.forEach(function(l){if(l.dest==="bucket"&&!l.moved){var x=m[l.iid]||(m[l.iid]={iid:l.iid,name:l.name,q:0,val:0});x.q=r2(x.q+l.qty);x.val=r2(x.val+l.qty*l.price)}})});return Object.keys(m).map(function(k){return m[k]}).sort(function(a,b){return b.q-a.q})}
+function retSplit(tot){var credit=0;
+ if(RQ&&RQ.cid){var s=RQ.sid?S.sales.find(function(x){return x.id===RQ.sid}):null;var unpaid=s?r2(Math.max(0,saleTotal(s)-s.paid)):0;
+  var used=RETS().filter(function(r){return r.sid===RQ.sid}).reduce(function(a,r){return a+(r.credit||0)},0);
+  credit=r2(Math.min(tot,Math.max(0,r2(unpaid-used))))}
+ return {credit:credit,cash:r2(tot-credit)}}
+function retPick(){
+ var list=S.sales.slice().sort(function(a,b){return b.ts-a.ts}).slice(0,80);
+ var h='<h3>↩️ مرتجع</h3><div class="s" style="margin-bottom:6px">اختار الفاتورة اللي رجع منها حاجة، أو سجّل مرتجع من غير فاتورة.</div>';
+ h+='<button class="btn" style="background:#5b6b7d" onclick="retOpenItem()">➕ مرتجع من غير فاتورة (صنف رجع للمخزن)</button><div style="height:10px"></div>';
+ if(!list.length)h+='<div class="empty">مفيش فواتير لسه</div>';
+ list.forEach(function(s){var c=s.cid?cust(s.cid):null;var rr=RETS().filter(function(r){return r.sid===s.id});var done=retSum(rr);
+  h+='<div class="item tap" onclick="retOpen('+s.id+')"><div><div class="n">'+dayKey(s.ts)+' · '+timeStr(s.ts).slice(11)+' · '+(c?esc(c.name):'نقدي')+'</div><div class="s">فاتورة '+s.id+' · '+s.lines.length+' صنف'+(done>0?' · <span class="low">رجع منها '+fmt(done)+'</span>':'')+'</div></div><b>'+fmt(saleTotal(s))+'</b></div>'});
+ h+='<div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>';
+ openModal(h)}
+function retOpen(sid){var s=S.sales.find(function(x){return x.id===sid});
+ if(!s){toast("الفاتورة مش موجودة (يمكن تكون ملغية)");return}
+ var rr=RETS().filter(function(r){return r.sid===sid});
+ if(rr.length&&retSum(rr)>=saleTotal(s)){toast("الفاتورة دي رجع منها كل حاجة - مفيش باقي");return}
+ RQ={sid:sid,cid:s.cid||null,reason:"",search:"",lines:[]};
+ s.lines.forEach(function(l){var done=retQtyOf(sid,l.iid);RQ.lines.push({iid:l.iid,name:l.name,price:l.price,buy:l.buy||0,nc:l.nc?1:0,sold:l.qty,done:done,qty:0,dest:"bucket"})});
+ retRender()}
+function retOpenItem(){RQ={sid:null,cid:null,reason:"",search:"",lines:[]};retRender()}
+function retAdd(iid){if(!RQ)return;var l=RQ.lines.find(function(x){return x.iid===iid});
+ if(l)l.qty=r2(l.qty+1);else{var it=item(iid);RQ.lines.push({iid:iid,name:it.name,price:it.sell,buy:it.buy||0,nc:0,sold:0,done:0,qty:1,dest:"bucket"})}
+ RQ.search="";retRender()}
+function retRm(ix){RQ.lines.splice(ix,1);retRender()}
+function retQtyStep(ix,d){var l=RQ.lines[ix];var n=r2(Math.max(0,l.qty+d));if(RQ.sid&&n>r2(l.sold-l.done)){toast("الباقي من الصنف ده "+fmt(r2(l.sold-l.done))+" بس");n=r2(l.sold-l.done)}l.qty=n;retRender()}
+function retSetQ(ix,v){var l=RQ.lines[ix];var n=Math.max(0,num(v));if(RQ.sid&&n>r2(l.sold-l.done)){toast("الباقي من الصنف ده "+fmt(r2(l.sold-l.done))+" بس");n=r2(l.sold-l.done)}l.qty=r2(n);retRender()}
+function retSetP(ix,v){RQ.lines[ix].price=Math.max(0,num(v));retRender()}
+function retSetDest(ix,d){RQ.lines[ix].dest=d;retRender()}
+function retAllDest(d){RQ.lines.forEach(function(l){l.dest=d});retRender()}
+function retSearch(v){RQ.search=v;retRender();var e=document.getElementById("rt_search");if(e){e.focus();try{e.setSelectionRange(e.value.length,e.value.length)}catch(x){}}}
+function retRender(){if(!RQ)return;var s=RQ.sid?S.sales.find(function(x){return x.id===RQ.sid}):null;var c=RQ.cid?cust(RQ.cid):null;
+ var tot=r2(RQ.lines.reduce(function(a,l){return a+l.qty*l.price},0));
+ var h='<h3>↩️ مرتجع'+(s?' من فاتورة '+s.id:'')+'</h3>';
+ h+='<div class="s" style="margin-bottom:6px">'+(s?dayKey(s.ts)+' · '+(c?esc(c.name):'نقدي'):'مرتجع بدون فاتورة - الصنف بيرجع للمخزن والفلوس بتخصم من مبيعات النهارده')+'</div>';
+ if(RQ.lines.length)h+='<div class="row"><button class="btn gray" onclick="retAllDest(\'bucket\')">كله مخزن المرتجعات</button><button class="btn gray" onclick="retAllDest(\'stock\')">كله للمخزن على طول</button></div>';
+ if(!RQ.lines.length)h+='<div class="empty">اختار الصنف من تحت</div>';
+ RQ.lines.forEach(function(l,ix){var it=item(l.iid);var left=r2(l.sold-l.done);var st=it?it.qty:0;var bq=bucketQty(l.iid);
+  h+='<div class="cart"><div class="row"><b style="flex:3">'+esc(l.name)+'</b><button class="sm red" style="flex:0 0 auto" onclick="retRm('+ix+')">حذف</button></div>';
+  if(RQ.sid)h+='<div class="s">اتباع '+fmt(l.sold)+' · رجع قبل كده '+fmt(l.done)+' · الباقي اللي ممكن يرجع <b>'+fmt(left)+'</b></div>';
+  h+='<div class="row" style="margin-top:6px"><div class="qty"><button onclick="retQtyStep('+ix+',-1)">−</button><input inputmode="decimal" value="'+(l.qty||"")+'" onchange="retSetQ('+ix+',this.value)"><button onclick="retQtyStep('+ix+',1)">+</button></div><div><label>سعر المرتجع</label><input inputmode="decimal" value="'+l.price+'" onchange="retSetP('+ix+',this.value)" style="margin:0"></div><div style="text-align:left"><b>'+fmt(l.qty*l.price)+'</b></div></div>';
+  h+='<div class="row" style="margin-top:6px"><button class="sm '+(l.dest==="stock"?"green":"gray")+'" onclick="retSetDest('+ix+',\'stock\')">للمخزن على طول</button><button class="sm '+(l.dest==="bucket"?"":"gray")+'" onclick="retSetDest('+ix+',\'bucket\')">مخزن المرتجعات</button></div>';
+  h+='<div class="s">'+(l.dest==="stock"?'المخزن: '+fmt(st):('المرتجعات: '+fmt(bq)))+' → <b>'+fmt(r2((l.dest==="stock"?st:bq)+(l.qty||0)))+'</b>'+(l.dest==="bucket"?' · المخزن: '+fmt(st)+' زي ما هو':'')+'</div></div>'});
+ if(!RQ.sid){h+='<input id="rt_search" placeholder="🔍 ابحث باسم الصنف" value="'+esc(RQ.search||"")+'" oninput="retSearch(this.value)">';
+  var lst=S.items.filter(function(i){return !RQ.search||i.name.toLowerCase().indexOf(RQ.search.toLowerCase())>-1}).slice(0,20);
+  lst.forEach(function(i){h+='<div class="item tap" onclick="retAdd('+i.id+')"><div><div class="n">'+esc(i.name)+'</div><div class="s">المخزن: '+fmt(i.qty)+' · بيع '+fmt(i.sell)+'</div></div><b>+</b></div>'});
+  if(!lst.length)h+='<div class="empty">مفيش صنف بالاسم ده</div>'}
+ h+='<label>سبب المرتجع (اختياري)</label><input id="rt_reason" value="'+esc(RQ.reason||"")+'" onchange="RQ.reason=this.value">';
+ h+='<div class="total">قيمة المرتجع: '+money(tot)+'</div>';
+ var mt="";if(tot>0){var sp=retSplit(tot);
+  if(RQ.cid&&c){mt=sp.credit>0?('هيخصم '+fmt(sp.credit)+' من حساب '+esc(c.name)+(sp.cash>0?' و '+fmt(sp.cash)+' ج.م كاش للعميل':'')+'.'):('كاش بيرجع للعميل '+fmt(sp.cash)+' ج.م.')}
+  else mt='كاش بيرجع '+fmt(tot)+' ج.م من الدرج.'}
+ if(mt)h+='<div class="s" style="margin:6px 0">'+mt+'</div>';
+ h+='<button class="btn green" onclick="retSave()">✅ سجّل المرتجع ('+fmt(tot)+' ج.م)</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>';
+ openModal(h)}
+function retSave(){if(!RQ)return;
+ var lines=RQ.lines.filter(function(l){return l.qty>0});
+ if(!lines.length){toast("اكتب الكمية اللي رجعت");return}
+ var s=RQ.sid?S.sales.find(function(x){return x.id===RQ.sid}):null;
+ if(RQ.sid&&!s){toast("الفاتورة دي ملغية - مينفعش يتسجل عليها مرتجع");return}
+ for(var i=0;i<lines.length;i++){var l=lines[i];if(RQ.sid){var left=r2(l.sold-retQtyOf(RQ.sid,l.iid));if(l.qty>left){toast("«"+l.name+"» اتباع "+fmt(l.sold)+" ورجع "+fmt(r2(l.sold-left))+" - الباقي "+fmt(left)+" بس");return}}}
+ if(RQ.sid){var dup=RETS().filter(function(r){return r.sid===RQ.sid&&dayKey(r.ts)===dayKey(Date.now())&&r.lines.length===lines.length&&lines.every(function(l){var x=r.lines.find(function(y){return y.iid===l.iid});return x&&x.qty===l.qty})})[0];
+  if(dup){toast("المرتجع ده متسجل النهارده خلاص - مش هيتسجل تاني. لو ده مرتجع جديد، غيّر الكمية أو سجله بكرة");return}}
+ else{var dup2=RETS().filter(function(r){return !r.sid&&dayKey(r.ts)===dayKey(Date.now())&&r.lines.length===lines.length&&lines.every(function(l){var x=r.lines.find(function(y){return y.iid===l.iid});return x&&x.qty===l.qty})})[0];
+  if(dup2&&!confirm("فيه مرتجع بنفس الأصناف والكميات النهارده ("+fmt(retAmt(dup2))+" ج.م). تسجله تاني؟"))return}
+ var tot=r2(lines.reduce(function(a,l){return a+l.qty*l.price},0));
+ if(tot<=0){toast("اكتب سعر المرتجع");return}
+ var sp=retSplit(tot);
+ var allStock=lines.every(function(l){return l.dest==="stock"}),allBucket=lines.every(function(l){return l.dest==="bucket"});
+ var destTxt=allStock?"الكميات هترجع للمخزن":(allBucket?"الكميات هتروح مخزن المرتجعات":"الكميات مختلطة بين المخزن ومخزن المرتجعات");
+ var mTxt=sp.credit>0?("هيخصم "+fmt(sp.credit)+" من حساب "+cust(RQ.cid).name+(sp.cash>0?" و "+fmt(sp.cash)+" كاش رجع":"")):("كاش رجع "+fmt(sp.cash)+" ج.م");
+ if(!confirm("تسجيل مرتجع "+fmt(tot)+" ج.م؟\n"+lines.length+" صنف · "+destTxt+"\n"+mTxt))return;
+ var rec={id:0,ts:Date.now(),sid:RQ.sid||null,cid:RQ.cid||null,reason:(RQ.reason||"").trim(),credit:sp.credit,cash:sp.cash,
+  lines:lines.map(function(l){return{iid:l.iid,name:l.name,qty:l.qty,price:l.price,buy:l.buy||0,nc:l.nc?1:0,dest:l.dest}})};
+ if(!commit(function(){ens();if(!S.returns)S.returns=[];rec.id=id();S.returns.push(rec);
+  rec.lines.forEach(function(l){if(l.dest==="stock"){var it=item(l.iid);if(it)it.qty=r2(it.qty+l.qty)}})}))return;
+ var rid=rec.id;RQ=null;closeModal();render();toast("اتسجل مرتجع "+fmt(tot)+" ج.م");retDetail(rid)}
+function retDetail(rid){var r=RETS().find(function(x){return x.id===rid});if(!r)return;
+ var s=r.sid?S.sales.find(function(x){return x.id===r.sid}):null;var c=r.cid?cust(r.cid):null;
+ var h='<h3>↩️ مرتجع '+dayKey(r.ts)+'</h3><div class="s" style="margin-bottom:6px">'+(s?'فاتورة '+s.id+' · '+dayKey(s.ts):'بدون فاتورة')+(c?' · '+esc(c.name):' · نقدي')+(r.reason?' · '+esc(r.reason):'')+'</div>';
+ r.lines.forEach(function(l){var where=l.dest==="stock"?"رجع للمخزن":(l.moved?"كان في مخزن المرتجعات واتنقل للمخزن":"في مخزن المرتجعات - لسه ما نزلش للمخزن");
+  h+='<div class="item"><div><div class="n">'+esc(l.name)+' × '+fmt(l.qty)+'</div><div class="s">'+where+'</div></div><b>'+fmt(l.qty*l.price)+'</b></div>'});
+ h+='<div class="total">قيمة المرتجع: '+money(retAmt(r))+'</div>';
+ h+='<div class="s">'+(r.credit>0?'خصم من الحساب: '+fmt(r.credit)+' ج.م':'')+((r.credit>0&&r.cash>0)?' · ':'')+(r.cash>0?'كاش رجع: '+fmt(r.cash)+' ج.م':'')+'</div>';
+ h+='<div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إغلاق</button><div style="height:8px"></div><button class="btn red" onclick="delRet('+r.id+')">حذف المرتجع (يرجع كل حاجة زي ما كانت)</button>';
+ openModal(h)}
+function delRet(rid){var r=RETS().find(function(x){return x.id===rid});if(!r)return;
+ if(!confirm("حذف المرتجع؟ الكميات هتتشال من المخزن تاني والفلوس هترجع للحساب."))return;
+ if(!commit(function(){r.lines.forEach(function(l){if(l.dest==="stock"||l.moved){var it=item(l.iid);if(it)it.qty=r2(it.qty-l.qty)}});S.returns=S.returns.filter(function(x){return x.id!==rid})}))return;
+ closeModal();render();toast("اتحذف المرتجع")}
+function retMove(iid){var n=0;if(!commit(function(){RETS().forEach(function(r){r.lines.forEach(function(l){if(l.iid===iid&&l.dest==="bucket"&&!l.moved){l.moved=true;n=r2(n+l.qty);var it=item(l.iid);if(it)it.qty=r2(it.qty+l.qty)}})})}))return;
+ render();toast("اتنقل "+fmt(n)+" للمخزن")}
+function retMoveAll(){var n=0;if(!commit(function(){RETS().forEach(function(r){r.lines.forEach(function(l){if(l.dest==="bucket"&&!l.moved){l.moved=true;n=r2(n+l.qty);var it=item(l.iid);if(it)it.qty=r2(it.qty+l.qty)}})})}))return;
+ render();toast("اتنقل "+fmt(n)+" للمخزن")}
+function returnsHtml(){var all=RETS().slice().sort(function(a,b){return b.ts-a.ts});
+ var h='<div class="card"><h3>↩️ المرتجعات</h3><div class="s" style="margin-bottom:6px">'+(all.length?all.length+' مرتجع · إجمالي '+money(retSum(all)):'مفيش مرتجعات لسه')+'</div>';
+ h+='<button class="btn" style="background:#c98a00" onclick="retPick()">➕ تسجيل مرتجع</button><div style="height:8px"></div>';
+ all.slice(0,100).forEach(function(r){var s=r.sid?S.sales.find(function(x){return x.id===r.sid}):null;var c=r.cid?cust(r.cid):null;
+  h+='<div class="item tap" onclick="retDetail('+r.id+')"><div><div class="n">'+dayKey(r.ts)+' · '+(s?'فاتورة '+s.id:'بدون فاتورة')+' · '+(c?esc(c.name):'نقدي')+'</div><div class="s">'+r.lines.map(function(l){return esc(l.name)+' ×'+fmt(l.qty)}).join('، ')+'</div><div class="s">'+(r.credit>0?'خصم من الحساب '+fmt(r.credit):'')+((r.credit>0&&r.cash>0)?' · ':'')+(r.cash>0?'كاش '+fmt(r.cash):'')+(r.reason?' · '+esc(r.reason):'')+'</div></div><b>'+fmt(retAmt(r))+'</b></div>'});
+ if(all.length>100)h+='<div class="empty">يظهر آخر 100 مرتجع من '+all.length+'</div>';
+ return h+'</div>'}
+function bucketHtml(){var b=bucketList();var h='<div class="card"><h3>🧺 مخزن المرتجعات</h3><div class="s" style="margin-bottom:6px">دي الحاجات اللي رجعت ومستنية قرارك. مش محسوبة في المخزن الأساسي لحد ما تدوس «نزّل للمخزن».</div>';
+ if(!b.length){return h+'<div class="empty">مفيش حاجة في مخزن المرتجعات</div></div>'}
+ h+='<div class="s">'+b.length+' صنف · قيمة '+money(r2(b.reduce(function(a,x){return a+x.val},0)))+'</div>';
+ b.forEach(function(x){h+='<div class="item"><div><div class="n">'+esc(x.name)+'</div><div class="s">الكمية: <b>'+fmt(x.q)+'</b> · قيمة '+fmt(x.val)+'</div></div><button class="sm green" onclick="retMove('+x.iid+')">نزّل للمخزن</button></div>'});
+ h+='<div style="height:8px"></div><button class="btn" onclick="retMoveAll()">نزّل كل حاجة للمخزن</button>';
+ return h+'</div>'}
 
-function vToday(){return dashExp()+'<button class="btn" onclick="quickSale()">➕ بيعة بتاريخ (تنزل من المخزن)</button><div style="height:8px"></div>'+vTodayBase()+salesAllHtml()}
+/* ---------- مبيعات المحل: تسجيل مبيعات اليوم بسرعة ---------- */
+var SH={date:"",lines:[],cust:"",paid:"",touched:false,search:""};
+function shDay(){return SH.date||dayKey(Date.now())}
+function shTot(){return r2(SH.lines.reduce(function(a,l){return a+l.qty*l.price},0))}
+function commitSale(lines,cid,paid,dt){var sid=0;
+ var ok=commit(function(){var s={id:id(),ts:dateTs(dt),cid:cid,paid:r2(paid),lines:lines.map(function(l){var it=item(l.iid);it.qty=r2(it.qty-l.qty);return{iid:l.iid,name:l.name,qty:l.qty,price:l.price,buy:it.buy}})};
+  sid=s.id;S.sales.push(s)});
+ return ok?sid:0}
+function shListHtml(){var q=String(SH.search||"").toLowerCase();var lst=S.items.filter(function(i){return !q||i.name.toLowerCase().indexOf(q)>-1});
+ var h="";lst.slice(0,30).forEach(function(i){h+='<div class="item tap" onclick="shAdd('+i.id+')"><div><div class="n">'+esc(i.name)+'</div><div class="s">متاح: '+fmt(i.qty)+' · بيع '+fmt(i.sell)+'</div></div><b>'+(i.sell>0?fmt(i.sell)+' ج':'بدون سعر')+'</b></div>'});
+ if(lst.length>30)h+='<div class="empty">يظهر أول 30 صنف من '+lst.length+'. اكتب في البحث لتضييق النتائج</div>';
+ if(!lst.length)h+='<div class="empty">مفيش صنف بالاسم ده</div>';
+ return h}
+var shT=0;
+function shSearch(v){SH.search=v;clearTimeout(shT);shT=setTimeout(function(){var el=document.getElementById("sh_list");if(el)el.innerHTML=shListHtml()},90)}
+function shAdd(iid){var l=SH.lines.find(function(x){return x.iid===iid});if(l)l.qty=r2(l.qty+1);else{var it=item(iid);SH.lines.push({iid:iid,name:it.name,qty:1,price:it.sell})}SH.touched=false;render()}
+function shRm(ix){SH.lines.splice(ix,1);SH.touched=false;render()}
+function shQty(ix,d){SH.lines[ix].qty=r2(Math.max(0,SH.lines[ix].qty+d));if(SH.lines[ix].qty<=0)SH.lines.splice(ix,1);SH.touched=false;render()}
+function shSetQ(ix,v){var q=num(v);if(q<=0)SH.lines.splice(ix,1);else SH.lines[ix].qty=q;SH.touched=false;render()}
+function shSetP(ix,v){SH.lines[ix].price=Math.max(0,num(v));SH.touched=false;render()}
+function shRest(){var el=document.getElementById("sh_rest");if(!el)return;var t=shTot(),p=num((document.getElementById("sh_paid")||{}).value);var r=r2(t-p);
+ el.innerHTML=r>0?'<span class="tag red">آجل: '+fmt(r)+' ج</span>':(r<0?'<span class="tag">المدفوع أكبر من الإجمالي</span>':'<span class="tag grn">مدفوع بالكامل</span>')}
+function shopHtml(){
+ var d=shDay();var ds=S.sales.filter(function(s){return dayKey(s.ts)===d});
+ var dtot=r2(ds.reduce(function(a,s){return a+saleTotal(s)},0)),dcash=r2(ds.reduce(function(a,s){return a+s.paid},0));
+ var tot=shTot();var paidV=SH.touched?SH.paid:String(tot);
+ var h='<div class="card"><h3>🧾 مبيعات المحل</h3><div class="s" style="margin-bottom:6px">سجّل مبيعات اليوم سطر ورا سطر: دوّر على الصنف، دوس عليه، ظبط الكمية والسعر، وبعدين «سجّل البيعة». كل بيعة بتتسجل فاتورة عادية وبتنزل من المخزن.</div>';
+ h+='<label>اليوم</label><input id="sh_date" type="date" value="'+esc(d)+'" onchange="SH.date=this.value;SH.lines=[];SH.touched=false;render()">';
+ h+='<div class="stats" style="margin:8px 0"><div class="stat b"><span>مبيعات '+esc(d)+'</span><b>'+money(dtot)+'</b></div><div class="stat"><span>عدد الفواتير</span><b>'+ds.length+'</b></div><div class="stat g"><span>نقدي</span><b>'+money(dcash)+'</b></div><div class="stat r"><span>آجل</span><b>'+money(r2(dtot-dcash))+'</b></div></div>';
+ h+='<label>العميل (سيبه نقدي لو مش آجل)</label><select id="sh_cust" onchange="SH.cust=this.value;SH.touched=false;render()"><option value="">نقدي (بدون عميل)</option>'+S.customers.map(function(c){return '<option value="'+c.id+'"'+(String(c.id)===String(SH.cust)?" selected":"")+'>'+esc(c.name)+'</option>'}).join("")+'</select>';
+ if(SH.lines.length){
+  SH.lines.forEach(function(l,ix){h+='<div class="cart"><div class="row"><b style="flex:3">'+esc(l.name)+'</b><button class="sm red" style="flex:0 0 auto" onclick="shRm('+ix+')">حذف</button></div><div class="row" style="margin-top:6px"><div class="qty"><button onclick="shQty('+ix+',-1)">−</button><input inputmode="decimal" value="'+l.qty+'" onchange="shSetQ('+ix+',this.value)"><button onclick="shQty('+ix+',1)">+</button></div><div><label>سعر البيع</label><input inputmode="decimal" value="'+l.price+'" onchange="shSetP('+ix+',this.value)" style="margin:0"></div><div style="text-align:left"><b>'+fmt(l.qty*l.price)+'</b></div></div></div>'});
+  h+='<div class="total">الفاتورة الحالية: '+money(tot)+'</div>';
+  if(SH.cust)h+='<label>المدفوع (سيبه كامل لو دفع، أو أقل لو الباقي آجل)</label><input id="sh_paid" inputmode="decimal" value="'+esc(paidV)+'" oninput="SH.paid=this.value;SH.touched=true;shRest()"><div id="sh_rest" style="margin-bottom:8px"></div>';
+  h+='<button class="btn green" onclick="shSave()">💾 سجّل البيعة ('+fmt(tot)+' ج.م)</button><div style="height:6px"></div>';
+ } else h+='<div class="empty">مفيش سطور لسه - دوّر على الصنف تحت ودوس عليه</div>';
+ h+='<input id="sh_search" placeholder="🔍 ابحث باسم الصنف" value="'+esc(SH.search)+'" oninput="shSearch(this.value)"><div id="sh_list">'+shListHtml()+'</div>';
+ h+='<div style="height:10px"></div><button class="btn" style="background:#5b6b7d" onclick="shClose()">✅ خلصت اليوم - ملخص اليوم</button></div>';
+ setTimeout(shRest,0);
+ return h}
+function shSave(){
+ if(!SH.lines.length){toast("اختار صنف الأول");return false}
+ var d=shDay();if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){toast("التاريخ غلط");return false}
+ var tot=shTot();
+ for(var i=0;i<SH.lines.length;i++){var it=item(SH.lines[i].iid);if(!it){toast("الصنف مش موجود");return false}
+  if(SH.lines[i].qty>it.qty&&!confirm("الصنف «"+it.name+"» المتاح "+fmt(it.qty)+" والمطلوب "+fmt(SH.lines[i].qty)+". تكمل والمخزن يبقى بالسالب؟"))return false}
+ if(tot<=0&&!confirm("الإجمالي صفر - تسجل البيعة برضه؟"))return false;
+ var cid=SH.cust?Number(SH.cust):null;var paid=tot;
+ if(cid){var pv=document.getElementById("sh_paid");if(pv&&SH.touched)paid=r2(Math.max(0,num(pv.value)));if(paid<tot&&!cid){toast("اختار عميل للآجل");return false}}
+ var sid=commitSale(SH.lines.slice(),cid,paid,d);if(!sid)return false;
+ SH.lines=[];SH.touched=false;SH.paid="";render();toast("اتسجلت بيعة "+fmt(tot)+" ج.م بتاريخ "+d);return true}
+function shClose(){
+ if(SH.lines.length){if(!confirm("فيه فاتورة لسه ما اتسجلتش ("+fmt(shTot())+" ج.م). أسجلها الأول؟"))return;if(!shSave())return}
+ var d=shDay();var ds=S.sales.filter(function(s){return dayKey(s.ts)===d});
+ var tot=r2(ds.reduce(function(a,s){return a+saleTotal(s)},0)),cash=r2(ds.reduce(function(a,s){return a+s.paid},0));
+ var rs=retsOn(d);var rtot=retSum(rs);
+ var h='<h3>✅ ملخص '+d+'</h3><div class="stats" style="margin:8px 0"><div class="stat b"><span>المبيعات</span><b>'+money(tot)+'</b></div><div class="stat"><span>عدد الفواتير</span><b>'+ds.length+'</b></div><div class="stat g"><span>نقدي</span><b>'+money(cash)+'</b></div><div class="stat r"><span>آجل</span><b>'+money(r2(tot-cash))+'</b></div><div class="stat r"><span>مرتجعات</span><b>'+money(rtot)+'</b></div><div class="stat g"><span>الصافي</span><b>'+money(r2(tot-rtot))+'</b></div></div>';
+ if(rs.length)h+='<div class="s" style="margin-bottom:8px">المرتجعات: '+rs.map(function(r){return dayKey(r.ts)+' · '+fmt(retAmt(r))+' ج.م'}).join(' · ')+'</div>';
+ h+='<div class="s" style="margin-bottom:8px">كل بيعة مسجلة كفاتورة عادية، فبتظهر في «اليوم» و«كل المبيعات» وبتنزل من المخزن.</div><button class="btn gray" onclick="closeModal()">تمام</button>';
+ openModal(h)}
 
-/* ---------- إشعارات ---------- */
+function vToday(){return dashExp()+shopHtml()+'<div class="row"><button class="btn" onclick="quickSale()">➕ بيعة بتاريخ (تنزل من المخزن)</button><button class="btn" style="background:#c98a00" onclick="retPick()">↩️ مرتجع</button></div><div style="height:8px"></div>'+vTodayBase()+salesAllHtml()+returnsHtml()+bucketHtml()}
 function notifSupported(){return ("Notification" in window)&&("serviceWorker" in navigator)}
 function notifPerm(){return notifSupported()?Notification.permission:"unsupported"}
 function lowSummary(){var l=lowItems();return {at:Date.now(),total:l.length,names:l.slice(0,4).map(function(i){return i.name+" ("+fmt(i.qty)+")"}).join("، ")+(l.length>4?" وغيرهم":""),items:l.slice(0,8).map(function(i){return {n:i.name,q:i.qty}})}}
@@ -247,14 +441,17 @@ function salesAllHtml(){var q=salesQ;
  var list=S.sales.filter(function(s){return !q||dayKey(s.ts)===q}).slice().sort(function(a,b){return b.ts-a.ts});
  var tot=list.reduce(function(a,s){return a+saleTotal(s)},0);
  var h='<div class="card"><h3>🧾 كل المبيعات</h3><div class="row"><div><label>اعرض يوم معين</label><input id="sq_date" type="date" value="'+esc(q)+'" onchange="salesQ=this.value;render()"></div><div style="display:flex;align-items:flex-end"><button class="btn gray" onclick="salesQ=\'\';render()">كل الأيام</button></div></div><div class="s">'+list.length+' فاتورة · إجمالي '+money(tot)+'</div>';
- list.slice(0,300).forEach(function(s){var c=s.cid?cust(s.cid):null;
-  h+='<div class="item tap" onclick="saleModal('+s.id+')"><div><div class="n">'+dayKey(s.ts)+' · '+timeStr(s.ts).slice(11)+(c?' · '+esc(c.name):' · نقدي')+'</div><div class="s">'+s.lines.length+' صنف'+(s.lines.some(function(l){return l.nc})?' · تكلفة غير معروفة':'')+(s.paid<saleTotal(s)?' · <span class="low">آجل '+fmt(r2(saleTotal(s)-s.paid))+'</span>':'')+'</div></div><b>'+fmt(saleTotal(s))+'</b></div>'});
+ list.slice(0,300).forEach(function(s){var c=s.cid?cust(s.cid):null;var rrs=(S.returns||[]).filter(function(r){return r.sid===s.id});
+  h+='<div class="item tap" onclick="saleModal('+s.id+')"><div><div class="n">'+dayKey(s.ts)+' · '+timeStr(s.ts).slice(11)+(c?' · '+esc(c.name):' · نقدي')+'</div><div class="s">'+s.lines.length+' صنف'+(rrs.length?' · <span class="low">↩️ رجع '+fmt(retSum(rrs))+'</span>':'')+(s.lines.some(function(l){return l.nc})?' · تكلفة غير معروفة':'')+(s.paid<saleTotal(s)?' · <span class="low">آجل '+fmt(r2(saleTotal(s)-s.paid))+'</span>':'')+'</div></div><b>'+fmt(saleTotal(s))+'</b></div>'});
  if(!list.length)h+='<div class="empty">مفيش فواتير في اليوم ده</div>';
  return h+'</div>'}
 function saleModal(sid){var s=S.sales.find(function(x){return x.id===sid});if(!s)return;
  var c=s.cid?cust(s.cid):null;
  var h='<h3>فاتورة '+s.id+'</h3><div class="s" style="margin-bottom:6px">'+dayKey(s.ts)+' · '+timeStr(s.ts).slice(11)+(c?' · '+esc(c.name):' · نقدي')+'</div><div class="rec">'+esc(receiptText(s))+'</div>';
  h+='<label>تاريخ الفاتورة</label><input id="sm_date" type="date" value="'+dayKey(s.ts)+'"><button class="btn" style="background:#c98a00" onclick="saleDateSave('+s.id+')">حفظ التاريخ</button>';
+ var rrs=(S.returns||[]).filter(function(r){return r.sid===s.id});
+ if(rrs.length)h+='<div class="s" style="margin-top:6px">↩️ رجع من الفاتورة دي: '+rrs.length+' مرتجع · '+money(retSum(rrs))+'</div>';
+ h+='<button class="btn" style="background:#c98a00" onclick="retOpen('+s.id+')">↩️ مرتجع من الفاتورة</button>';
  h+='<div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إغلاق</button><div style="height:8px"></div><button class="btn red" onclick="delSale('+s.id+')">إلغاء الفاتورة (الكميات ترجع للمخزن)</button>';
  openModal(h)}
 function saleDateSave(sid){var s=S.sales.find(function(x){return x.id===sid});if(!s)return;
@@ -292,21 +489,34 @@ function qsSave(){if(!QS.length){toast("اختار صنف الأول");return}
  QS=[];closeModal();render();toast("اتسجلت بتاريخ "+dt);saleModal(sid)}
 
 /* ---------- الأصناف ---------- */
+var itemLimit=150;
+function itemsFilter(){var q=String(itemSearch||"").toLowerCase();
+ var list=S.items.filter(function(i){return (!icat||catOf(i)===icat)&&(!nop||!(i.sell>0))&&(!lowOnly||i.qty<=S.settings.low)&&(!q||i.name.toLowerCase().indexOf(q)>-1)});
+ if(lowOnly)list=list.slice().sort(function(a,b){return (a.qty-b.qty)||(a.name>b.name?1:-1)});
+ return list}
+function soldTodayMap(){var m={};todaySales().forEach(function(s){s.lines.forEach(function(l){m[l.iid]=r2((m[l.iid]||0)+l.qty)})});return m}
+function itemsListHtml(){var low=S.settings.low;var list=itemsFilter();var sm=soldTodayMap();
+ var h="";
+ if(!list.length)h+='<div class="empty">'+(S.items.length?(lowOnly?"مفيش صنف قرب يخلص 👌":(nop&&!itemSearch?"كل الأصناف لها سعر 👍":"لا يوجد صنف بهذا الاسم")):"مفيش أصناف لسه")+'</div>';
+ list.slice(0,itemLimit).forEach(function(i){var sd=sm[i.id]||0;
+  if(nop){h+='<div class="item"><div style="flex:1"><div class="n tap" onclick="editItem('+i.id+')">'+esc(i.name)+'</div><div class="s">'+esc(catOf(i))+' · الكمية: <b>'+fmt(i.qty)+'</b></div></div><div><label style="font-size:12px">بيع</label><input class="pin" inputmode="decimal" placeholder="0" value="'+(i.sell>0?i.sell:'')+'" onchange="setP('+i.id+',\'sell\',this.value)"></div><div><label style="font-size:12px">شراء</label><input class="pin" inputmode="decimal" placeholder="0" value="'+(i.buy>0?i.buy:'')+'" onchange="setP('+i.id+',\'buy\',this.value)"></div></div>';return}
+  var bq=bucketQty(i.id);
+  h+='<div class="item tap" onclick="editItem('+i.id+')"><div><div class="n">'+esc(i.name)+(i.qty<=low?' <span class="tag red">'+(i.qty<=0?"خلص":"قارب على الانتهاء")+'</span>':'')+'</div><div class="s">'+esc(catOf(i))+'</div>'+
+  (i.sell>0?'<div class="s">شراء '+fmt(i.buy)+' · بيع '+fmt(i.sell)+' · ربح القطعة '+fmt(i.sell-i.buy)+'</div>':'<div class="s"><span class="tag red">بدون سعر</span></div>')+(i.buyChg?'<div class="s"><span class="tag">شراء اتغير '+fmt(i.buyChg.from)+' → '+fmt(i.buyChg.to)+' · البيع لسه '+fmt(i.sell)+'</span></div>':'')+'<div class="s">المباع اليوم: <b>'+fmt(sd)+'</b>'+(bq>0?' · <span class="tag">↩️ في مخزن المرتجعات '+fmt(bq)+'</span>':'')+'</div></div>'+
+  '<div style="text-align:center"><div class="s">الكمية</div><b style="font-size:21px" class="'+(i.qty<=low?"low":"")+'">'+fmt(i.qty)+'</b></div></div>'});
+ if(list.length>itemLimit)h+='<div style="height:8px"></div><button class="btn gray" onclick="itemLimit+=200;render()">اعرض المزيد ('+(list.length-itemLimit)+' فاضل)</button>';
+ return h}
+var itemsT=0;
+function itemsSearch(v){itemSearch=v;clearTimeout(itemsT);itemsT=setTimeout(function(){var el=document.getElementById("items_list");if(el)el.innerHTML=itemsListHtml();var c=document.getElementById("icount");if(c)c.textContent=itemsFilter().length},90)}
 function vItems(){
- var low=S.settings.low;var nopN=S.items.filter(function(i){return !(i.sell>0)}).length;var lowN=S.items.filter(function(i){return i.qty<=low}).length;var list=S.items.filter(function(i){return (!icat||catOf(i)===icat)&&(!nop||!(i.sell>0))&&(!lowOnly||i.qty<=low)&&(!itemSearch||i.name.toLowerCase().indexOf(itemSearch.toLowerCase())>-1)});if(lowOnly)list=list.slice().sort(function(a,b){return (a.qty-b.qty)||(a.name>b.name?1:-1)});
+ var low=S.settings.low;var nopN=S.items.filter(function(i){return !(i.sell>0)}).length;var lowN=S.items.filter(function(i){return i.qty<=low}).length;var list=itemsFilter();
  var h='<button class="fab" onclick="editItem()" aria-label="إضافة صنف">+</button>';
  var dg=dupeGroups(),ng=nearGroups();if(dg.length||ng.length)h+='<button class="btn" style="background:#c98a00;margin-bottom:8px" onclick="openDupes()">🔁 أصناف مكررة ('+dg.length+' مجموعة'+(ng.length?' · و '+ng.length+' أسماء قريبة':'')+') - اضغط للتجميع</button>';
- h+=lowAlert();h+='<div class="chips"><button class="'+(nop?'':'on')+'" onclick="nop=false;lowOnly=false;render()">الكل ('+S.items.length+')</button><button class="'+(lowOnly?'on':'')+'" onclick="lowOnly=true;nop=false;render()">⚠️ قربت تنتهي ('+lowN+')</button><button class="'+(nop?'on':'')+'" onclick="nop=true;lowOnly=false;render()">بدون سعر ('+nopN+')</button></div>'+catChips(icat,'setIcat')+'<button class="sm" style="margin:0 0 8px" onclick="addCat()">+ قسم جديد</button><input id="isearch" placeholder="🔍 ابحث" value="'+esc(itemSearch)+'" oninput="itemSearch=this.value;renderKeep(\'isearch\')">';
+ h+=lowAlert();h+='<div class="chips"><button class="'+(nop?'':'on')+'" onclick="nop=false;lowOnly=false;render()">الكل ('+S.items.length+')</button><button class="'+(lowOnly?'on':'')+'" onclick="lowOnly=true;nop=false;render()">⚠️ قربت تنتهي ('+lowN+')</button><button class="'+(nop?'on':'')+'" onclick="nop=true;lowOnly=false;render()">بدون سعر ('+nopN+')</button></div>'+catChips(icat,'setIcat')+'<button class="sm" style="margin:0 0 8px" onclick="addCat()">+ قسم جديد</button><input id="isearch" placeholder="🔍 ابحث" value="'+esc(itemSearch)+'" oninput="itemsSearch(this.value)">';
  var val=0,cost=0;S.items.forEach(function(i){val+=i.qty*i.sell;cost+=i.qty*i.buy});
  if(S.items.length)h+='<div class="stats"><div class="stat"><span>قيمة المخزن (شراء)</span><b>'+money(cost)+'</b></div><div class="stat"><span>قيمة المخزن (بيع)</span><b>'+money(val)+'</b></div></div>';
- h+='<div class="card"><div class="s" style="margin-bottom:6px">عدد الأصناف المعروضة: <b id="icount">'+list.length+'</b>'+(nop?' · اكتب سعر البيع (والشراء لو تحب) واضغط خارج الخانة للحفظ':'')+'</div>';if(!list.length)h+='<div class="empty">'+(S.items.length?(lowOnly?"مفيش صنف قرب يخلص 👌":(nop&&!itemSearch?"كل الأصناف لها سعر 👍":"لا يوجد صنف بهذا الاسم")):"مفيش أصناف لسه")+'</div>';
- list.forEach(function(i){var sd=soldToday(i.id);
-  if(nop){h+='<div class="item"><div style="flex:1"><div class="n tap" onclick="editItem('+i.id+')">'+esc(i.name)+'</div><div class="s">'+esc(catOf(i))+' · الكمية: <b>'+fmt(i.qty)+'</b></div></div><div><label style="font-size:12px">بيع</label><input class="pin" inputmode="decimal" placeholder="0" value="'+(i.sell>0?i.sell:'')+'" onchange="setP('+i.id+',\'sell\',this.value)"></div><div><label style="font-size:12px">شراء</label><input class="pin" inputmode="decimal" placeholder="0" value="'+(i.buy>0?i.buy:'')+'" onchange="setP('+i.id+',\'buy\',this.value)"></div></div>';return}
-  h+='<div class="item tap" onclick="editItem('+i.id+')"><div><div class="n">'+esc(i.name)+(i.qty<=low?' <span class="tag red">'+(i.qty<=0?"خلص":"قارب على الانتهاء")+'</span>':'')+'</div><div class="s">'+esc(catOf(i))+'</div>'+
-  (i.sell>0?'<div class="s">شراء '+fmt(i.buy)+' · بيع '+fmt(i.sell)+' · ربح القطعة '+fmt(i.sell-i.buy)+'</div>':'<div class="s"><span class="tag red">بدون سعر</span></div>')+(i.buyChg?'<div class="s"><span class="tag">شراء اتغير '+fmt(i.buyChg.from)+' → '+fmt(i.buyChg.to)+' · البيع لسه '+fmt(i.sell)+'</span></div>':'')+'<div class="s">المباع اليوم: <b>'+fmt(sd)+'</b></div></div>'+
-  '<div style="text-align:center"><div class="s">الكمية</div><b style="font-size:21px" class="'+(i.qty<=low?"low":"")+'">'+fmt(i.qty)+'</b></div></div>'});
- return h+'</div>';
-}
+ h+='<div class="card"><div class="s" style="margin-bottom:6px">عدد الأصناف المعروضة: <b id="icount">'+list.length+'</b>'+(nop?' · اكتب سعر البيع (والشراء لو تحب) واضغط خارج الخانة للحفظ':'')+'</div><div id="items_list">'+itemsListHtml()+'</div></div>';
+ return h}
 function setP(iid,k,v){var x=Math.max(0,num(v));if(!commit(function(){var it=item(iid);if(k==="sell"&&it.sell!==x)delete it.buyChg;it[k]=x}))return;var y=window.scrollY;render();window.scrollTo(0,y);toast('تم الحفظ')}
 function editItem(iid){var i=iid?item(iid):{name:"",buy:"",sell:"",qty:"",cat:""};
  openModal('<h3>'+(iid?"تعديل صنف":"صنف جديد")+'</h3><label>اسم الصنف</label><input id="f_name" value="'+esc(i.name)+'"><div class="row"><div><label>سعر الشراء</label><input id="f_buy" inputmode="decimal" value="'+i.buy+'"></div><div><label>سعر البيع</label><input id="f_sell" inputmode="decimal" value="'+i.sell+'"></div></div>'+
@@ -359,19 +569,21 @@ function undoMerge(){var u=S.mergeUndo;if(!u)return;if(!confirm("ترجع الأ
  closeModal();render();toast("تم التراجع")}
 
 /* ---------- العملاء ---------- */
-function vCust(){
- var h='<button class="btn" onclick="addCustomer(false)">+ إضافة عميل</button><div style="height:8px"></div>';
- var debt=0;S.customers.forEach(function(c){var o=owed(c.id);if(o>0)debt+=o});
- if(S.customers.length)h+='<input id="csearch" placeholder="🔍 ابحث باسم العميل أو رقمه" value="'+esc(custQ)+'" oninput="custQ=this.value;renderKeep(\'csearch\')">';
- if(S.customers.length)h+='<div class="stats"><div class="stat r"><span>إجمالي المطلوب من العملاء</span><b>'+money(debt)+'</b></div><div class="stat"><span>عدد العملاء</span><b>'+S.customers.length+'</b></div></div>';
- h+='<div class="card">';if(!S.customers.length)h+='<div class="empty">مفيش عملاء لسه</div>';
- var cq=nzc(custQ),cqd=cq.replace(/\D/g,""),shown=0;
+function custListHtml(){var cq=nzc(custQ),cqd=cq.replace(/\D/g,""),shown=0;var h="";
  S.customers.slice().sort(function(a,b){return owed(b.id)-owed(a.id)}).filter(function(c){if(!cq)return true;if(nzc(c.name).indexOf(cq)>-1)return true;if(cqd&&String(c.phone||"").replace(/\D/g,"").indexOf(cqd)>-1)return true;return false}).forEach(function(c){var o=owed(c.id);shown++;
   h+='<div class="item tap" onclick="custDetail('+c.id+')"><div><div class="n">'+esc(c.name)+'</div><div class="s">إجمالي مشترياته: '+fmt(custBought(c.id))+(c.phone?' · '+esc(c.phone):'')+'</div></div><div style="text-align:left">'+(o>0?'<span class="tag red">عليه '+fmt(o)+'</span>':(o<0?'<span class="tag">له '+fmt(-o)+'</span>':'<span class="tag grn">خالص</span>'))+'</div></div>'});
  if(S.customers.length&&!shown)h+='<div class="empty">مفيش عميل بالاسم ده</div>';
  if(cq)h+='<div class="s">معروض: '+shown+' من '+S.customers.length+'</div>';
- return h+'</div>';
-}
+ return h}
+var custT=0;
+function custSearch(v){custQ=v;clearTimeout(custT);custT=setTimeout(function(){var el=document.getElementById("cust_list");if(el)el.innerHTML=custListHtml()},90)}
+function vCust(){
+ var h='<button class="btn" onclick="addCustomer(false)">+ إضافة عميل</button><div style="height:8px"></div>';
+ var debt=0;S.customers.forEach(function(c){var o=owed(c.id);if(o>0)debt+=o});
+ if(S.customers.length)h+='<input id="csearch" placeholder="🔍 ابحث باسم العميل أو رقمه" value="'+esc(custQ)+'" oninput="custSearch(this.value)">';
+ if(S.customers.length)h+='<div class="stats"><div class="stat r"><span>إجمالي المطلوب من العملاء</span><b>'+money(debt)+'</b></div><div class="stat"><span>عدد العملاء</span><b>'+S.customers.length+'</b></div></div>';
+ h+='<div class="card"><div id="cust_list">'+custListHtml()+'</div></div>';
+ return h}
 function pickContact(){if(!(navigator.contacts&&navigator.contacts.select)){toast("المتصفح ده مش بيدعم الجلب من جهات الاتصال - اكتب الرقم بإيدك");return}
  try{navigator.contacts.select(["name","tel"],{multiple:false}).then(function(cs){if(!cs||!cs.length)return;var c=cs[0];var n=(c.name&&c.name[0])?String(c.name[0]):"";var t=(c.tel&&c.tel[0])?String(c.tel[0]).replace(/\s+/g,""):"";
   var ni=document.getElementById("c_name"),pi=document.getElementById("c_ph");
@@ -380,7 +592,7 @@ function pickContact(){if(!(navigator.contacts&&navigator.contacts.select)){toas
 function addCustomer(fromPos){pendPhoto=null;openModal('<h3>عميل جديد</h3><button class="btn" style="background:#5b6b7d;margin-bottom:10px" onclick="pickContact()">📱 جيب الاسم والرقم من جهات الاتصال</button><label>الاسم</label><input id="c_name"><label>رقم التليفون (اختياري)</label><input id="c_ph" inputmode="tel"><label>حساب قديم (اختياري)</label><input id="c_old" inputmode="decimal" placeholder="المبلغ اللي عليه من قبل"><label>ملاحظات (اختياري)</label><textarea id="c_note" rows="2" style="width:100%"></textarea>'+photoField()+'<button class="btn green" onclick="saveCust('+(fromPos?1:0)+')">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>')}
 function saveCust(fp){var n=document.getElementById("c_name").value.trim();if(!n){toast("اكتب اسم العميل");return}var c={name:n,phone:document.getElementById("c_ph").value.trim()};var ob=r2(num(document.getElementById("c_old").value));if(ob)c.old=ob;var nt=document.getElementById("c_note").value.trim();if(nt)c.note=nt;if(pendPhoto)c.photo=pendPhoto;if(!commit(function(){c.id=id();S.customers.push(c)}))return;if(fp)cartCust=String(c.id);closeModal();render()}
 function custDetail(cid){var c=cust(cid);var o=owed(cid);
- var ev=[];S.sales.filter(function(s){return s.cid===cid}).forEach(function(s){ev.push({ts:s.ts,t:"s",s:s})});S.payments.filter(function(p){return p.cid===cid}).forEach(function(p){ev.push({ts:p.ts,t:"p",p:p})});A("charges").filter(function(x){return x.cid===cid}).forEach(function(x){ev.push({ts:x.ts,t:"c",c:x})});ev.sort(function(a,b){return b.ts-a.ts});
+ var ev=[];S.sales.filter(function(s){return s.cid===cid}).forEach(function(s){ev.push({ts:s.ts,t:"s",s:s})});S.payments.filter(function(p){return p.cid===cid}).forEach(function(p){ev.push({ts:p.ts,t:"p",p:p})});A("charges").filter(function(x){return x.cid===cid}).forEach(function(x){ev.push({ts:x.ts,t:"c",c:x})});RETS().filter(function(r){return r.cid===cid}).forEach(function(r){ev.push({ts:r.ts,t:"r",r:r})});ev.sort(function(a,b){return b.ts-a.ts});
  var h='<h3>'+esc(c.name)+'</h3><div class="stats"><div class="stat"><span>إجمالي المشتريات</span><b>'+fmt(custBought(cid))+'</b></div><div class="stat '+(o>0?"r":"g")+'"><span>'+(o<0?"له عندنا":"المطلوب منه")+'</span><b>'+fmt(Math.abs(o))+'</b></div></div>';
  h+='<div class="item"><div><div class="n">حساب قديم: '+(c.old?fmt(c.old)+' ج.م':'لا يوجد')+'</div>'+(c.note?'<div class="s">'+esc(c.note)+'</div>':'')+(c.photo?'<img src="'+c.photo+'" onclick="viewPhoto('+cid+')" style="width:90px;border-radius:8px;margin-top:6px;display:block">':'')+'</div><button class="sm" onclick="editOld('+cid+')">تعديل</button></div>'+
  '<button class="btn" style="background:#c98a00" onclick="ccOpen('+cid+')">🧾 بضاعة على الحساب (تنزل من المخزن)</button><div style="height:8px"></div>'+
@@ -388,6 +600,7 @@ function custDetail(cid){var c=cust(cid);var o=owed(cid);
  if(!ev.length)h+='<div class="empty">لا يوجد حركات</div>';
  ev.forEach(function(e){if(e.t==="s"){var rest=r2(saleTotal(e.s)-e.s.paid);h+='<div class="item tap" onclick="showReceipt('+e.s.id+')"><div><div class="n">فاتورة '+e.s.id+'</div><div class="s">'+timeStr(e.s.ts)+' · '+e.s.lines.map(function(l){return esc(l.name)+" ×"+l.qty}).join("، ")+'</div></div><div style="text-align:left"><b>'+fmt(saleTotal(e.s))+'</b>'+(rest>0?'<div class="low" style="font-size:13px">آجل '+fmt(rest)+'</div>':'')+'</div></div>'}
   else if(e.t==="c")h+='<div class="item"><div><div class="n" style="color:#a2700a">مبلغ على الحساب</div><div class="s">'+timeStr(e.c.ts)+(e.c.note?' · '+esc(e.c.note):'')+'</div></div><div><b>'+fmt(e.c.amount)+'</b> <button class="sm red" onclick="delCharge('+e.c.id+','+cid+')">حذف</button></div></div>';
+  else if(e.t==="r")h+='<div class="item tap" onclick="retDetail('+e.r.id+')"><div><div class="n" style="color:#a2700a">↩️ مرتجع '+dayKey(e.r.ts)+'</div><div class="s">'+e.r.lines.map(function(l){return esc(l.name)+" ×"+l.qty}).join("، ")+(e.r.reason?" · "+esc(e.r.reason):"")+'</div></div><div style="text-align:left"><b>−'+fmt(retAmt(e.r))+'</b>'+(e.r.credit>0?'<div class="s">من الحساب</div>':'')+'</div></div>';
   else h+='<div class="item"><div><div class="n" style="color:#1b8a4b">دفعة</div><div class="s">'+timeStr(e.p.ts)+(e.p.note?' · '+esc(e.p.note):'')+'</div></div><div><b>'+fmt(e.p.amount)+'</b> <button class="sm red" onclick="delPay('+e.p.id+','+cid+')">حذف</button></div></div>'});
  h+='<div style="height:10px"></div>'+(c.phone?'<a class="btn" style="display:block;text-align:center;text-decoration:none;background:#25a244;border-radius:10px;padding:12px;color:#fff;font-weight:700;margin-bottom:8px" target="_blank" href="https://wa.me/'+(c.phone.replace(/\D/g,"").replace(/^0/,"2"))+'?text='+encodeURIComponent("أهلا "+c.name+"، المطلوب منكم عندنا: "+fmt(o)+" ج.م")+'">تذكير بالمبلغ واتساب</a>':'')+
  '<button class="btn gray" onclick="closeModal()">إغلاق</button><div style="height:8px"></div><button class="btn red" onclick="delCust('+cid+')">حذف العميل</button>';
@@ -486,7 +699,7 @@ var EXPCATS=["إيجار","كهرباء","رواتب","بضاعة","مواصلا
 var expPer="day",teamSec="emp";
 
 function vHome(){return lowAlert()+vHomeBase()}
-function vHomeBase(){var t=[["pos","🛒","كاشير (بيع)","o"],["items","📦","المخزن والأصناف",""],["today","📊","اليوم والأرباح",""],["cust","👥","العملاء",""],["exp","💸","مصروفات",""],["team","🧑‍🔧","موظفين وموردين",""],["more","💾","نسخ احتياطي وتصدير",""]];
+function vHomeBase(){var t=[["pos","🛒","كاشير (بيع)","o"],["items","📦","المخزن والأصناف",""],["today","🧾","المبيعات والمرتجعات",""],["cust","👥","العملاء",""],["exp","💸","مصروفات",""],["team","🧑‍🔧","موظفين وموردين",""],["more","💾","نسخ احتياطي وتصدير",""]];
  return '<div class="tiles">'+t.map(function(x){return '<button class="tile '+x[3]+'" onclick="go(\''+x[0]+'\')"><b>'+x[1]+'</b>'+x[2]+'</button>'}).join("")+'</div>'}
 
 /* ---------- استلام فاتورة مورد (ملف) ---------- */
@@ -803,7 +1016,7 @@ function stfShareLinks(){var t=stfLinkMsg();if(!t)return;
  else stfMsg("المشاركة مش شغالة هنا. اضغط «نسخ اللينكات».",true)}
 function staffDoLink(){stfMsg("جاري تجهيز اللينك...");staffPack().then(function(code){stfShowLinks(staffLinks(code))}).catch(function(){stfMsg("التليفون ده مش بيدعم ضغط اللينك. استخدم «نسخ الكود» أو الملف.",true)})}
 function A(k){return S[k]||[]}
-function ens(){if(!S.invs)S.invs=[];if(!S.expenses)S.expenses=[];if(!S.employees)S.employees=[];if(!S.empEarn)S.empEarn=[];if(!S.suppliers)S.suppliers=[];if(!S.supTx)S.supTx=[]}
+function ens(){if(!S.invs)S.invs=[];if(!S.expenses)S.expenses=[];if(!S.employees)S.employees=[];if(!S.empEarn)S.empEarn=[];if(!S.suppliers)S.suppliers=[];if(!S.supTx)S.supTx=[];if(!S.returns)S.returns=[]}
 function dateTs(v){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||"");if(!m)return Date.now();return new Date(+m[1],+m[2]-1,+m[3],12,0,0).getTime()}
 function inPer(ts,per){var n=Date.now();return per==="day"?dayKey(ts)===dayKey(n):dayKey(ts).slice(0,7)===dayKey(n).slice(0,7)}
 function expSum(per,forProfit){return A("expenses").filter(function(e){return inPer(e.ts,per)&&!(forProfit&&e.cat==="بضاعة")}).reduce(function(a,e){return a+e.amount},0)}
@@ -814,10 +1027,11 @@ function sup(i){return A("suppliers").find(function(x){return x.id===i})}
 function empBal(eid){var b=0;A("empEarn").forEach(function(x){if(x.eid===eid)b+=x.amount});A("expenses").forEach(function(x){if(x.eid===eid)b-=x.amount});return r2(b)}
 function supBal(sid){var b=0;A("supTx").forEach(function(x){if(x.sid===sid)b+=(x.type==="buy"?x.amount:-x.amount)});return r2(b)}
 function dashExp(){
+ var rDay=retMarginPer("day"),rMon=retMarginPer("month"),rMonTot=retSum(retsPer("month"));
  var h='<div class="card"><h3>💸 المصروفات والصافي</h3><div class="stats" style="margin:0">'+
- '<div class="stat r"><span>مصروفات اليوم</span><b>'+money(expSum("day"))+'</b></div><div class="stat g"><span>صافي ربح اليوم</span><b>'+money(r2(salesProfitPer("day")-expSum("day",1)))+'</b></div>'+
- '<div class="stat b"><span>مبيعات الشهر</span><b>'+money(salesTotalPer("month"))+'</b></div><div class="stat r"><span>مصروفات الشهر</span><b>'+money(expSum("month"))+'</b></div>'+
- '<div class="stat g" style="grid-column:1/3"><span>صافي ربح الشهر (الربح − المصروفات)</span><b>'+money(r2(salesProfitPer("month")-expSum("month",1)))+'</b></div></div>'+
+ '<div class="stat r"><span>مصروفات اليوم</span><b>'+money(expSum("day"))+'</b></div><div class="stat g"><span>صافي ربح اليوم</span><b>'+money(r2(salesProfitPer("day")-rDay-expSum("day",1)))+'</b></div>'+
+ '<div class="stat b"><span>مبيعات الشهر</span><b>'+money(r2(salesTotalPer("month")-rMonTot))+'</b></div><div class="stat r"><span>مصروفات الشهر</span><b>'+money(expSum("month"))+'</b></div>'+
+ '<div class="stat g" style="grid-column:1/3"><span>صافي ربح الشهر (الربح − المصروفات − المرتجعات)</span><b>'+money(r2(salesProfitPer("month")-rMon-expSum("month",1)))+'</b></div></div>'+
  '<div style="font-size:12.5px;color:#5b6675;margin-top:6px">مصروفات «بضاعة» لا تُخصم هنا لأن تكلفة البضاعة محسوبة في الربح.</div></div>';
  return h}
 function vExp(){
@@ -825,7 +1039,7 @@ function vExp(){
  var tot=list.reduce(function(a,e){return a+e.amount},0);var bc={};list.forEach(function(e){bc[e.cat]=(bc[e.cat]||0)+e.amount});
  var h='<button class="btn green" onclick="addExp()">➕ مصروف جديد</button><div style="height:10px"></div>'+
  '<div class="chips"><button class="'+(expPer==="day"?"on":"")+'" onclick="expPer=\'day\';render()">اليوم</button><button class="'+(expPer==="month"?"on":"")+'" onclick="expPer=\'month\';render()">الشهر ده</button></div>'+
- '<div class="stats"><div class="stat r"><span>إجمالي المصروفات ('+(expPer==="day"?"اليوم":"الشهر")+')</span><b>'+money(tot)+'</b></div><div class="stat g"><span>صافي الربح ('+(expPer==="day"?"اليوم":"الشهر")+')</span><b>'+money(r2(salesProfitPer(expPer)-expSum(expPer,1)))+'</b></div></div>';
+ '<div class="stats"><div class="stat r"><span>إجمالي المصروفات ('+(expPer==="day"?"اليوم":"الشهر")+')</span><b>'+money(tot)+'</b></div><div class="stat g"><span>صافي الربح ('+(expPer==="day"?"اليوم":"الشهر")+')</span><b>'+money(r2(salesProfitPer(expPer)-retMarginPer(expPer)-expSum(expPer,1)))+'</b></div></div>';
  var ks=Object.keys(bc);if(ks.length)h+='<div class="card"><h3>حسب النوع</h3>'+ks.map(function(k){return '<div class="item"><div class="n">'+esc(k)+'</div><b>'+fmt(bc[k])+'</b></div>'}).join("")+'</div>';
  h+='<div class="card"><h3>قايمة المصروفات</h3>';if(!list.length)h+='<div class="empty">مفيش مصروفات</div>';
  list.forEach(function(e){var en=e.eid?emp(e.eid):null;h+='<div class="item tap" onclick="expDetail('+e.id+')"><div><div class="n">'+esc(e.cat)+(en?' · '+esc(en.name):'')+'</div><div class="s">'+dayKey(e.ts)+(e.note?' · '+esc(e.note):'')+'</div></div><b>'+fmt(e.amount)+'</b></div>'});
