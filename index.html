@@ -114,11 +114,12 @@ function custBought(cid){return S.sales.filter(function(s){return s.cid===cid}).
 function todaySales(){var k=dayKey(Date.now());return S.sales.filter(function(s){return dayKey(s.ts)===k})}
 function soldToday(iid){var q=0;todaySales().forEach(function(s){s.lines.forEach(function(l){if(l.iid===iid)q+=l.qty})});return q}
 
-var TABS=[["home","🏠","الرئيسية"],["pos","🛒","كاشير"],["today","🧾","المبيعات"],["items","📦","الأصناف"],["cust","👥","العملاء"],["exp","💸","مصروفات"],["team","🧑‍🔧","موظفين وموردين"],["more","💾","نسخ احتياطي"]];
+var TABS=[["home","🏠","الرئيسية"],["pos","🛒","كاشير"],["shop","🧾","مبيعات المحل"],["today","📊","المبيعات"],["items","📦","المخزن"],["cust","👥","العملاء"],["more","⋯","المزيد"]];
 function render(){
  document.getElementById("hdate").textContent=dayKey(Date.now());
- document.getElementById("nav").innerHTML=TABS.map(function(t){return '<button class="'+(t[0]===tab?"on":"")+'" onclick="go(\''+t[0]+'\')"><b>'+t[1]+'</b>'+t[2]+'</button>'}).join("");
- var h={home:vHome,pos:vPos,today:vToday,items:vItems,cust:vCust,exp:vExp,team:vTeam,more:vMore}[tab]();
+ var navOn=((tab==="acc"||tab==="bk"||tab==="exp"||tab==="team")?"more":tab);
+ document.getElementById("nav").innerHTML=TABS.map(function(t){return '<button class="'+(t[0]===navOn?"on":"")+'" onclick="go(\''+t[0]+'\')"><b>'+t[1]+'</b>'+t[2]+'</button>'}).join("");
+ var h={home:vHome,pos:vPos,shop:vShop,today:vToday,sales:vToday,items:vItems,cust:vCust,exp:vAcc,team:vAcc,acc:vAcc,more:vMore,bk:vMoreBackup}[tab]();
  var b="";if(SAVEFAIL||LOADWARN==="storage")b='<div class="card" style="background:#fbe3e0;border:2px solid #c0392b;color:#8e1d12"><b>⚠️ الحفظ على التليفون لا يعمل.</b> أي عمليات جديدة لن تُحفظ. <button class="sm red" onclick="exportJSON(true)">حفظ نسخة احتياطية الآن</button></div>';
  else if(LOADWARN==="corrupt")b='<div class="card" style="background:#fdecc8;border:2px solid #c98a00;color:#6b4a00"><b>⚠️ بيانات قديمة تالفة لم تُقرأ.</b> نسخة منها محفوظة على التليفون. لو عندك نسخة احتياطية استرجعها من تبويب «نسخ احتياطي» ولا تضف بيانات جديدة قبلها.</div>';
  var a=document.getElementById("app");a.innerHTML=b+h;try{lowPushMaybe()}catch(e){}
@@ -377,11 +378,11 @@ function shopHtml(){
  var h='<div class="card"><h3>🧾 مبيعات المحل</h3><div class="s" style="margin-bottom:6px">سجّل مبيعات اليوم سطر ورا سطر: دوّر على الصنف، دوس عليه، ظبط الكمية والسعر، وبعدين «سجّل البيعة». كل بيعة بتتسجل فاتورة عادية وبتنزل من المخزن.</div>';
  h+='<label>اليوم</label><input id="sh_date" type="date" value="'+esc(d)+'" onchange="SH.date=this.value;SH.lines=[];SH.touched=false;render()">';
  h+='<div class="stats" style="margin:8px 0"><div class="stat b"><span>مبيعات '+esc(d)+'</span><b>'+money(dtot)+'</b></div><div class="stat"><span>عدد الفواتير</span><b>'+ds.length+'</b></div><div class="stat g"><span>نقدي</span><b>'+money(dcash)+'</b></div><div class="stat r"><span>آجل</span><b>'+money(r2(dtot-dcash))+'</b></div></div>';
- h+='<label>العميل (سيبه نقدي لو مش آجل)</label><select id="sh_cust" onchange="SH.cust=this.value;SH.touched=false;render()"><option value="">نقدي (بدون عميل)</option>'+S.customers.map(function(c){return '<option value="'+c.id+'"'+(String(c.id)===String(SH.cust)?" selected":"")+'>'+esc(c.name)+'</option>'}).join("")+'</select>';
+ 
  if(SH.lines.length){
   SH.lines.forEach(function(l,ix){h+='<div class="cart"><div class="row"><b style="flex:3">'+esc(l.name)+'</b><button class="sm red" style="flex:0 0 auto" onclick="shRm('+ix+')">حذف</button></div><div class="row" style="margin-top:6px"><div class="qty"><button onclick="shQty('+ix+',-1)">−</button><input inputmode="decimal" value="'+l.qty+'" onchange="shSetQ('+ix+',this.value)"><button onclick="shQty('+ix+',1)">+</button></div><div><label>سعر البيع</label><input inputmode="decimal" value="'+l.price+'" onchange="shSetP('+ix+',this.value)" style="margin:0"></div><div style="text-align:left"><b>'+fmt(l.qty*l.price)+'</b></div></div></div>'});
   h+='<div class="total">الفاتورة الحالية: '+money(tot)+'</div>';
-  if(SH.cust)h+='<label>المدفوع (سيبه كامل لو دفع، أو أقل لو الباقي آجل)</label><input id="sh_paid" inputmode="decimal" value="'+esc(paidV)+'" oninput="SH.paid=this.value;SH.touched=true;shRest()"><div id="sh_rest" style="margin-bottom:8px"></div>';
+ 
   h+='<button class="btn green" onclick="shSave()">💾 سجّل البيعة ('+fmt(tot)+' ج.م)</button><div style="height:6px"></div>';
  } else h+='<div class="empty">مفيش سطور لسه - دوّر على الصنف تحت ودوس عليه</div>';
  h+='<input id="sh_search" placeholder="🔍 ابحث باسم الصنف" value="'+esc(SH.search)+'" oninput="shSearch(this.value)"><div id="sh_list">'+shListHtml()+'</div>';
@@ -395,8 +396,7 @@ function shSave(){
  for(var i=0;i<SH.lines.length;i++){var it=item(SH.lines[i].iid);if(!it){toast("الصنف مش موجود");return false}
   if(SH.lines[i].qty>it.qty&&!confirm("الصنف «"+it.name+"» المتاح "+fmt(it.qty)+" والمطلوب "+fmt(SH.lines[i].qty)+". تكمل والمخزن يبقى بالسالب؟"))return false}
  if(tot<=0&&!confirm("الإجمالي صفر - تسجل البيعة برضه؟"))return false;
- var cid=SH.cust?Number(SH.cust):null;var paid=tot;
- if(cid){var pv=document.getElementById("sh_paid");if(pv&&SH.touched)paid=r2(Math.max(0,num(pv.value)));if(paid<tot&&!cid){toast("اختار عميل للآجل");return false}}
+ var cid=null;var paid=tot;
  var sid=commitSale(SH.lines.slice(),cid,paid,d);if(!sid)return false;
  SH.lines=[];SH.touched=false;SH.paid="";render();toast("اتسجلت بيعة "+fmt(tot)+" ج.م بتاريخ "+d);return true}
 function shClose(){
@@ -409,7 +409,8 @@ function shClose(){
  h+='<div class="s" style="margin-bottom:8px">كل بيعة مسجلة كفاتورة عادية، فبتظهر في «اليوم» و«كل المبيعات» وبتنزل من المخزن.</div><button class="btn gray" onclick="closeModal()">تمام</button>';
  openModal(h)}
 
-function vToday(){return dashExp()+shopHtml()+'<div class="row"><button class="btn" onclick="quickSale()">➕ بيعة بتاريخ (تنزل من المخزن)</button><button class="btn" style="background:#c98a00" onclick="retPick()">↩️ مرتجع</button></div><div style="height:8px"></div>'+vTodayBase()+salesAllHtml()+returnsHtml()+bucketHtml()}
+function vShop(){return '<div class="card" style="background:#eef3f8;border:1px solid #c9d6e2"><div class="s">مبيعات المحل — كاش بس. أي حاجة على حساب عميل تتسجل من «كاشير» أو من صفحة العميل.</div></div>'+shopHtml()}
+function vToday(){return dashExp()+'<div class="row"><button class="btn" onclick="quickSale()">➕ بيعة بتاريخ (تنزل من المخزن)</button><button class="btn" style="background:#c98a00" onclick="retPick()">↩️ مرتجع</button></div><div style="height:8px"></div>'+vTodayBase()+salesAllHtml()+returnsHtml()+bucketHtml()}
 function notifSupported(){return ("Notification" in window)&&("serviceWorker" in navigator)}
 function notifPerm(){return notifSupported()?Notification.permission:"unsupported"}
 function lowSummary(){var l=lowItems();return {at:Date.now(),total:l.length,names:l.slice(0,4).map(function(i){return i.name+" ("+fmt(i.qty)+")"}).join("، ")+(l.length>4?" وغيرهم":""),items:l.slice(0,8).map(function(i){return {n:i.name,q:i.qty}})}}
@@ -516,7 +517,7 @@ function vItems(){
  var val=0,cost=0;S.items.forEach(function(i){val+=i.qty*i.sell;cost+=i.qty*i.buy});
  if(S.items.length)h+='<div class="stats"><div class="stat"><span>قيمة المخزن (شراء)</span><b>'+money(cost)+'</b></div><div class="stat"><span>قيمة المخزن (بيع)</span><b>'+money(val)+'</b></div></div>';
  h+='<div class="card"><div class="s" style="margin-bottom:6px">عدد الأصناف المعروضة: <b id="icount">'+list.length+'</b>'+(nop?' · اكتب سعر البيع (والشراء لو تحب) واضغط خارج الخانة للحفظ':'')+'</div><div id="items_list">'+itemsListHtml()+'</div></div>';
- return h}
+ return h+bucketHtml()}
 function setP(iid,k,v){var x=Math.max(0,num(v));if(!commit(function(){var it=item(iid);if(k==="sell"&&it.sell!==x)delete it.buyChg;it[k]=x}))return;var y=window.scrollY;render();window.scrollTo(0,y);toast('تم الحفظ')}
 function editItem(iid){var i=iid?item(iid):{name:"",buy:"",sell:"",qty:"",cat:""};
  openModal('<h3>'+(iid?"تعديل صنف":"صنف جديد")+'</h3><label>اسم الصنف</label><input id="f_name" value="'+esc(i.name)+'"><div class="row"><div><label>سعر الشراء</label><input id="f_buy" inputmode="decimal" value="'+i.buy+'"></div><div><label>سعر البيع</label><input id="f_sell" inputmode="decimal" value="'+i.sell+'"></div></div>'+
@@ -666,9 +667,14 @@ function delPay(pid,cid){if(!confirm("حذف الدفعة؟"))return;if(!commit(
 function delCust(cid){if(owed(cid)!==0&&!confirm("العميل عليه رصيد غير صفر. حذف برضه؟"))return;if(!confirm("متأكد من حذف العميل؟ فواتيره هتتحول لنقدي."))return;if(!commit(function(){S.sales.forEach(function(s){if(s.cid===cid)s.cid=null});S.payments=S.payments.filter(function(p){return p.cid!==cid});S.charges=A("charges").filter(function(x){return x.cid!==cid});S.customers=S.customers.filter(function(c){return c.id!==cid})}))return;closeModal();render()}
 
 /* ---------- نسخ احتياطي ---------- */
-function vMore(){
+function vMore(){var h='<div class="card"><h3>⋯ المزيد</h3><div class="s" style="margin-bottom:8px">كل حاجة مش موجودة في الشريط تحت.</div>';
+ h+='<button class="btn" style="background:#5b6b7d" onclick="go(\'acc\')">💸 حسابات (مصروفات · موظفين · موردين)</button><div style="height:8px"></div>';
+ h+='<button class="btn green" onclick="go(\'bk\')">💾 نسخ احتياطي وتصدير</button>';
+ return h+'</div>'}
+function vMoreBackup(){
+ var hb='<button class="btn gray" onclick="go(\'more\')">رجوع</button><div style="height:8px"></div>';
  var lb=S.lastBackup?timeStr(S.lastBackup):"لم يتم أبدا";var old=!S.lastBackup||(Date.now()-S.lastBackup>7*864e5);
- return '<div class="card"><h3>💾 نسخة احتياطية</h3><p style="margin:0 0 8px;font-size:14px">البيانات محفوظة على تليفونك فقط. لو مسحت بيانات المتصفح أو غيرت التليفون هتضيع. خد نسخة كل يوم أو كل أسبوع وابعتها لنفسك واتساب.</p><div class="'+(old?"low":"")+'" style="margin-bottom:8px">آخر نسخة: '+lb+'</div><button class="btn green" onclick="exportJSON()">حفظ نسخة احتياطية (ملف)</button><div style="height:8px"></div><button class="btn" onclick="document.getElementById(\'impf\').click()">استرجاع من نسخة احتياطية</button><input type="file" id="impf" accept=".json,application/json" style="display:none" onchange="importJSON(this)"></div>'+
+ return hb+'<div class="card"><h3>💾 نسخة احتياطية</h3><p style="margin:0 0 8px;font-size:14px">البيانات محفوظة على تليفونك فقط. لو مسحت بيانات المتصفح أو غيرت التليفون هتضيع. خد نسخة كل يوم أو كل أسبوع وابعتها لنفسك واتساب.</p><div class="'+(old?"low":"")+'" style="margin-bottom:8px">آخر نسخة: '+lb+'</div><button class="btn green" onclick="exportJSON()">حفظ نسخة احتياطية (ملف)</button><div style="height:8px"></div><button class="btn" onclick="document.getElementById(\'impf\').click()">استرجاع من نسخة احتياطية</button><input type="file" id="impf" accept=".json,application/json" style="display:none" onchange="importJSON(this)"></div>'+
  '<div class="card"><h3>👷 نسخة الموظف</h3><p style="margin:0 0 8px;font-size:14px">الموظف يشوف الصنف والسعر والكمية بس، من غير سعر الشراء ولا الأرباح ولا العملاء. اضغط الزرار وابعت الملف للموظف واتساب، وهو يفتحه من البرنامج بتاعه. ابعت ملف جديد كل ما الأسعار أو الكميات تتغير.</p><button class="btn green" onclick="shareStaff()">إرسال قايمة الأسعار للموظف</button><div style="height:8px"></div><div class="s" style="font-size:13px;word-break:break-all">رابط برنامج الموظف: https://ahmed-cashier-shop.github.io/cashier/staff.html</div></div>'+
  '<div class="card"><h3>📄 تصدير لإكسل</h3><button class="btn" onclick="exportCSV(\'items\')">الأصناف والمخزن</button><div style="height:8px"></div><button class="btn" onclick="exportCSV(\'sales\')">كل المبيعات</button><div style="height:8px"></div><button class="btn" onclick="exportCSV(\'cust\')">العملاء والمديونيات</button></div>'+
  '<div class="card"><h3>📥 استيراد أصناف من إكسل</h3><p style="margin:0 0 6px;font-size:14px">انسخ الصفوف من إكسل والصقها هنا. ترتيب الأعمدة: الاسم، سعر الشراء، سعر البيع، الكمية</p><textarea id="paste" rows="4" placeholder="مثال:&#10;فيشة 16 أمبير  5  8  100"></textarea><button class="btn" onclick="importPaste()">استيراد</button></div>'+
@@ -698,12 +704,8 @@ if(!LOADWARN&&!save()){}
 var EXPCATS=["إيجار","كهرباء","رواتب","بضاعة","مواصلات","أخرى"];
 var expPer="day",teamSec="emp";
 
-function vHome(){return lowAlert()+vHomeBase()}
-function vHomeBase(){var t=[["pos","🛒","كاشير (بيع)","o"],["items","📦","المخزن والأصناف",""],["today","🧾","المبيعات والمرتجعات",""],["cust","👥","العملاء",""],["exp","💸","مصروفات",""],["team","🧑‍🔧","موظفين وموردين",""],["more","💾","نسخ احتياطي وتصدير",""]];
- return '<div class="tiles">'+t.map(function(x){return '<button class="tile '+x[3]+'" onclick="go(\''+x[0]+'\')"><b>'+x[1]+'</b>'+x[2]+'</button>'}).join("")+'</div>'}
-
-/* ---------- استلام فاتورة مورد (ملف) ---------- */
-var INV=null;
+function vHome(){return lowAlert()+'<div class="tiles"><button class="tile o" onclick="go(\'pos\')"><b>🛒</b>بيع سريع</button><button class="tile" onclick="go(\'shop\')"><b>🧾</b>مبيعات المحل</button><button class="tile" style="background:#c98a00;color:#fff" onclick="retPick()"><b>↩️</b>مرتجع</button><button class="tile" onclick="go(\'items\')"><b>📦</b>الأصناف</button></div>'}
+function vHomeBase(){return ""}
 function invPick(){document.getElementById("invf").click()}
 function invLoad(inp){var f=inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){inp.value="";invText(r.result)};r.readAsText(f)}
 function invPaste(){openModal('<h3>📋 لصق كود فاتورة مورد</h3><div class="s" style="margin-bottom:8px">الصق الكود اللي وصلك في الرسالة هنا، وبعدين اضغط «التالي».</div><textarea id="iv_txt" style="width:100%;min-height:170px;font-family:monospace;font-size:13px;direction:ltr;text-align:left" placeholder="{&quot;type&quot;:&quot;supplier_invoice&quot; ...}"></textarea><div style="height:8px"></div><button class="btn green" onclick="invPasteGo()">التالي</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>')}
@@ -1048,8 +1050,14 @@ function addExp(){openModal('<h3>مصروف جديد</h3><label>التاريخ</
 function saveExp(){var a=r2(num(document.getElementById("x_amt").value));if(a<=0){toast("اكتب المبلغ");return}var x={ts:dateTs(document.getElementById("x_date").value),cat:document.getElementById("x_cat").value,amount:a,note:document.getElementById("x_note").value.trim()};if(!commit(function(){ens();x.id=id();S.expenses.push(x)}))return;closeModal();render();toast("تم تسجيل المصروف")}
 function expDetail(xid){var e=A("expenses").find(function(x){return x.id===xid});if(!e)return;var en=e.eid?emp(e.eid):null;openModal('<h3>'+esc(e.cat)+'</h3><div class="item"><span>المبلغ</span><b>'+money(e.amount)+'</b></div><div class="item"><span>التاريخ</span><b>'+dayKey(e.ts)+'</b></div>'+(en?'<div class="item"><span>الموظف</span><b>'+esc(en.name)+(e.kind==="adv"?' (سلفة)':' (راتب)')+'</b></div>':'')+(e.note?'<div class="item"><span>ملاحظة</span><span>'+esc(e.note)+'</span></div>':'')+'<div style="height:8px"></div><button class="btn red" onclick="delExp('+xid+')">حذف</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إغلاق</button>')}
 function delExp(xid){if(!confirm("حذف المصروف؟"))return;if(!commit(function(){S.expenses=S.expenses.filter(function(x){return x.id!==xid})}))return;closeModal();render()}
+var accSec="exp";
+function vAcc(){
+ var h='<div class="chips"><button class="'+(accSec==="exp"?"on":"")+'" onclick="accSec=\'exp\';render()">💸 مصروفات</button><button class="'+(accSec==="emp"?"on":"")+'" onclick="accSec=\'emp\';render()">🧑‍🔧 موظفين</button><button class="'+(accSec==="sup"?"on":"")+'" onclick="accSec=\'sup\';render()">🚚 موردين</button></div>';
+ teamSec=(accSec==="sup"?"sup":"emp");
+ h+=(accSec==="exp"?vExp():vTeam());
+ return h+'<div style="height:10px"></div><button class="btn gray" onclick="go(\'more\')">رجوع</button>'}
 function vTeam(){
- var h='<div class="chips"><button class="'+(teamSec==="emp"?"on":"")+'" onclick="teamSec=\'emp\';render()">🧑‍🔧 الموظفين</button><button class="'+(teamSec==="sup"?"on":"")+'" onclick="teamSec=\'sup\';render()">🚚 الموردين</button></div>';
+ var h='';
  if(teamSec==="emp"){h+='<button class="btn green" onclick="editEmp(0)">➕ موظف جديد</button><div style="height:10px"></div><div class="card"><h3>الموظفين</h3>';
   if(!A("employees").length)h+='<div class="empty">لسه مفيش موظفين</div>';
   A("employees").forEach(function(e){var b=empBal(e.id);h+='<div class="item tap" onclick="empDetail('+e.id+')"><div><div class="n">'+esc(e.name)+'</div><div class="s">'+(e.type==="daily"?"يومية ":"شهري ")+fmt(e.salary)+(e.phone?' · '+esc(e.phone):'')+'</div></div><b class="'+(b>0?"low":"")+'">'+(b>0?"له "+fmt(b):b<0?"عليه "+fmt(-b):"0")+'</b></div>'});
