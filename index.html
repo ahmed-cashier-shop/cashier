@@ -1413,6 +1413,32 @@ function delSup(sid){if(supBal(sid)!==0&&!confirm("المورد عليه رصي�
 migCats();
 render();
 </script>
-<script>if("serviceWorker"in navigator){addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});if(/[?&]low=1/.test(location.search))try{showLow()}catch(e){}});try{navigator.serviceWorker.addEventListener("message",function(e){if(e.data&&e.data.low)try{showLow()}catch(x){}})}catch(e){}}</script>
+<script>if("serviceWorker"in navigator){
+ var SWREG=null,SWBAR=0,HADCTRL=!!navigator.serviceWorker.controller;
+ function swBar(){
+  if(SWBAR||document.getElementById("swbar"))return;SWBAR=1;
+  var d=document.createElement("div");d.id="swbar";
+  d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:9999;background:#1b2430;color:#fff;padding:10px 12px;font-family:inherit;font-size:15px;display:flex;gap:10px;align-items:center;justify-content:center;direction:rtl;box-shadow:0 2px 8px rgba(0,0,0,.3)";
+  d.innerHTML='<span>🔄 فيه تحديث جديد</span><button style="background:#f2a33a;color:#1b2430;border:0;border-radius:8px;padding:9px 14px;font-weight:700;font-family:inherit;font-size:15px">دوس للتحديث</button>';
+  d.querySelector("button").onclick=function(){
+   try{if(SWREG&&SWREG.waiting)SWREG.waiting.postMessage({type:"skip_waiting"})}catch(e){}
+   try{location.reload()}catch(e){}
+  };
+  document.body.appendChild(d);
+ }
+ addEventListener("load",function(){
+  navigator.serviceWorker.register("sw.js").then(function(r){SWREG=r;try{r.update()}catch(e){};try{if(r.waiting)swBar()}catch(e){}}).catch(function(){});
+  if(/[?&]low=1/.test(location.search))try{showLow()}catch(e){}
+ });
+ try{navigator.serviceWorker.addEventListener("controllerchange",function(){if(HADCTRL)swBar()})}catch(e){}
+ try{navigator.serviceWorker.addEventListener("message",function(e){if(e.data&&e.data.low)try{showLow()}catch(x){}})}catch(e){}
+ var swLast=0;
+ document.addEventListener("visibilitychange",function(){
+  if(document.visibilityState!=="visible")return;
+  var n=Date.now();if(n-swLast<600000)return;swLast=n;
+  try{if(SWREG)SWREG.update()}catch(e){}
+  try{navigator.serviceWorker.getRegistration().then(function(r){if(r&&r.waiting)swBar()})}catch(e){}
+ });
+}</script>
 </body>
 </html>

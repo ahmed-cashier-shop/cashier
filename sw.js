@@ -1,4 +1,4 @@
-const C='cashier-v36',F=['./','index.html','staff.html','manifest.webmanifest','staff.webmanifest','icon-192.png','icon-512.png'];
+const C='cashier-v37',F=['./','index.html','staff.html','manifest.webmanifest','staff.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>/^cashier-v\d+$/.test(k)&&k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;
@@ -16,3 +16,5 @@ self.addEventListener('notificationclick',function(e){e.notification.close();
  e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(function(cs){
   for(var i=0;i<cs.length;i++){var c=cs[i];if(c.url.indexOf('/cashier')>-1){try{c.postMessage({low:1})}catch(x){}return c.focus()}}
   return self.clients.openWindow('./index.html?low=1')}))});
+
+self.addEventListener('message',function(e){if(e.data&&e.data.type==='skip_waiting'){try{self.skipWaiting()}catch(x){}}});
