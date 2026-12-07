@@ -411,8 +411,10 @@ function shClose(){
 
 function vShop(){return '<div class="card" style="background:#eef3f8;border:1px solid #c9d6e2"><div class="s">مبيعات المحل — كاش بس. أي حاجة على حساب عميل تتسجل من «كاشير» أو من صفحة العميل.</div></div>'+shopHtml()}
 /* ---------- الأرباح: النهارده وأمس وأول أمس + الشهر ---------- */
-var profitMon="";
+var profitMon="",profitDay=0;
 function monKeyNow(){return dayKey(Date.now()).slice(0,7)}
+function dayShift(d){profitDay=Math.min(0,profitDay+d);profitMon=dayKey(Date.now()+profitDay*86400000).slice(0,7);render()}
+function dayToday(){profitDay=0;profitMon=monKeyNow();render()}
 function monShift(d){var mk=profitMon||monKeyNow();var y=+mk.slice(0,4),m=+mk.slice(5,7);m+=d;if(m<1){m=12;y--}if(m>12){m=1;y++}var nk=y+"-"+("0"+m).slice(-2);if(nk>monKeyNow())nk=monKeyNow();profitMon=nk;render()}
 var MONN=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
 function monName(mk){var y=+mk.slice(0,4),m=+mk.slice(5,7);return MONN[m-1]+" "+y}
@@ -434,11 +436,15 @@ function dayInfo(k){
  return {k:k,sales:sales,profit:r2(pr-retM),rets:retT,retM:retM,n:ds.length,nc:nc}}
 function dmy(k){var p=String(k).split("-");return (+p[2])+"/"+(+p[1])}
 function profitCard(){
- var L=["النهارده","أمس","أول أمس"],h='<div class="card"><h3>📈 الأرباح</h3><div class="s" style="margin-bottom:6px">ربح كل يوم بعد المرتجعات اللي اتسجلت فيه.</div>';
- for(var i=0;i<3;i++){var x=dayInfo(dayKey(Date.now()-i*86400000));var sub=[];
+ var base=Date.now()+profitDay*86400000;
+ var L=["النهارده","أمس","أول أمس"],h='<div class="card"><h3>📈 الأرباح</h3>';
+ h+='<div class="row" style="align-items:center;margin-bottom:6px"><button class="sm gray" style="flex:0 0 46px" onclick="dayShift(-1)">‹</button><div style="flex:1;text-align:center;font-size:13px;color:#5b6675">'+(profitDay===0?'آخر 3 أيام':('3 أيام لحد '+dmy(dayKey(base))))+'</div><button class="sm gray" style="flex:0 0 46px" onclick="dayShift(1)"'+(profitDay===0?' disabled style="flex:0 0 46px;opacity:.4"':' style="flex:0 0 46px"')+'>›</button></div>';
+ if(profitDay!==0)h+='<button class="sm" style="margin-bottom:6px" onclick="dayToday()">↩ رجوع للنهارده</button>';
+ h+='<div class="s" style="margin-bottom:6px">ربح كل يوم بعد المرتجعات اللي اتسجلت فيه.</div>';
+ for(var i=0;i<3;i++){var x=dayInfo(dayKey(base-i*86400000));var sub=[];
   sub.push(x.n?(x.n+' فاتورة · مبيعات '+money(x.sales)):'مفيش مبيعات');
   if(x.rets)sub.push('مرتجعات '+money(x.rets));
-  h+='<div class="item"><div><div class="n">'+L[i]+' · '+dmy(x.k)+(x.nc?' <span class="tag red">ربح ناقص</span>':'')+'</div><div class="s">'+sub.join(' · ')+'</div>'+(x.nc?'<div class="s" style="color:#a2700a">فيه '+x.nc+' سطر مستورد من غير تكلفة، فمش داخل في الربح — الربح الحقيقي أعلى من الرقم ده.</div>':'')+'</div><div style="text-align:left"><b style="font-size:19px" class="'+(x.profit<0?"low":"")+'">'+money(x.profit)+'</b></div></div>'}
+  h+='<div class="item"><div><div class="n">'+(profitDay===0?L[i]+' · ':'')+dmy(x.k)+(x.nc?' <span class="tag red">ربح ناقص</span>':'')+'</div><div class="s">'+sub.join(' · ')+'</div>'+(x.nc?'<div class="s" style="color:#a2700a">فيه '+x.nc+' سطر مستورد من غير تكلفة، فمش داخل في الربح — الربح الحقيقي أعلى من الرقم ده.</div>':'')+'</div><div style="text-align:left"><b style="font-size:19px" class="'+(x.profit<0?"low":"")+'">'+money(x.profit)+'</b></div></div>'}
  var mk=profitMon||monKeyNow();var m=monInfo(mk);var cur=(mk===monKeyNow());
  h+='<div style="border-top:1px solid #dfe5ec;margin:10px 0 8px"></div>';
  h+='<div class="row" style="align-items:center"><button class="sm gray" style="flex:0 0 46px" onclick="monShift(-1)">‹</button><div style="flex:1;text-align:center"><b>'+monName(mk)+'</b>'+(cur?' <span class="tag">الشهر الحالي</span>':'')+'</div><button class="sm gray" style="flex:0 0 46px" onclick="monShift(1)">›</button></div>';
