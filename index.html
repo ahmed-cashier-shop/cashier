@@ -74,6 +74,8 @@ th{background:#eef2f5;padding:8px 6px;border-bottom:1px solid #cfd8e0}
 .tile{border:0;border-radius:4px;background:linear-gradient(160deg,#4a7391,#2f506b);color:#fff;padding:22px 8px;font-family:inherit;font-size:16px;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .tile b{display:block;font-size:34px;margin-bottom:6px}
 .tile.o{background:linear-gradient(160deg,#f5b04c,#e08f1c)}
+@media print{.noprint{display:none!important}}
+@media print{body.printing>*{display:none!important}body.printing #modal{display:block!important;position:static!important;background:#fff!important;padding:0!important}body.printing #modal .noprint,body.printing #modal button,body.printing #modal input,body.printing #modal label,body.printing #modal .s{display:none!important}body.printing #modal .rec{border:none!important;background:#fff!important;padding:0!important;font-size:15px}}
 </style>
 </head>
 <body>
@@ -489,13 +491,32 @@ function salesAllHtml(){var q=salesQ;
   h+='<div class="item tap" onclick="saleModal('+s.id+')"><div><div class="n">'+dayKey(s.ts)+' · '+timeStr(s.ts).slice(11)+(c?' · '+esc(c.name):' · نقدي')+'</div><div class="s">'+s.lines.length+' صنف'+(rrs.length?' · <span class="low">↩️ رجع '+fmt(retSum(rrs))+'</span>':'')+(s.lines.some(function(l){return l.nc})?' · تكلفة غير معروفة':'')+(s.paid<saleTotal(s)?' · <span class="low">آجل '+fmt(r2(saleTotal(s)-s.paid))+'</span>':'')+'</div></div><b>'+fmt(saleTotal(s))+'</b></div>'});
  if(!list.length)h+='<div class="empty">مفيش فواتير في اليوم ده</div>';
  return h+'</div>'}
+/* ---------- صافي ربح الفاتورة (على الشاشة بس) ---------- */
+function invProfitHtml(s){
+ var rets=(S.returns||[]).filter(function(r){return r.sid===s.id});
+ var rAmt=retSum(rets),rProf=r2(rets.reduce(function(a,r){return a+retMargin(r)},0));
+ var ncN=0,cost=0,prof=0,gross=saleTotal(s);
+ s.lines.forEach(function(l){if(l.nc){ncN++;return}cost+=l.qty*(l.buy||0);prof+=l.qty*(l.price-(l.buy||0))});
+ cost=r2(cost);prof=r2(prof-rProf);
+ var h='<div class="noprint" style="margin-top:10px;background:#f4f8f4;border:1px solid #cfe0cf;border-radius:8px;padding:10px">';
+ h+='<div class="s" style="font-weight:700;color:#1b6b3a;margin-bottom:6px">🔒 صافي ربح الفاتورة — لك بس، مش بيطلع في الطباعة ولا المشاركة</div>';
+ h+='<div class="item"><span>إجمالي الفاتورة</span><b>'+money(gross)+'</b></div>';
+ h+='<div class="item"><span>التكلفة</span><b>'+(ncN?'غير معروفة ('+ncN+' سطر)':money(cost))+'</b></div>';
+ if(rets.length)h+='<div class="item"><span>مرتجعات على الفاتورة</span><b>−'+money(rAmt)+'</b></div>';
+ h+='<div class="item"><span>صافي الربح'+(rets.length?' بعد المرتجع':'')+'</span><b style="font-size:18px">'+money(prof)+'</b></div>';
+ if(ncN)h+='<div class="s" style="color:#a2700a;margin-top:6px">⚠️ ربح ناقص: فيه '+ncN+' سطر جاي من فاتورة مستوردة ومسجل من غير تكلفة، فمش داخل في الربح. الرقم اللي فوق مش كامل — الربح الحقيقي أعلى منه.</div>';
+ return h+'</div>'}
+
+function printSale(){document.body.classList.add("printing");try{window.print()}catch(e){toast("الطباعة مش متاحة هنا")}setTimeout(function(){document.body.classList.remove("printing")},800)}
+try{window.addEventListener("beforeprint",function(){if(document.getElementById("modal"))document.body.classList.add("printing")});window.addEventListener("afterprint",function(){document.body.classList.remove("printing")})}catch(e){}
 function saleModal(sid){var s=S.sales.find(function(x){return x.id===sid});if(!s)return;
  var c=s.cid?cust(s.cid):null;
- var h='<h3>فاتورة '+s.id+'</h3><div class="s" style="margin-bottom:6px">'+dayKey(s.ts)+' · '+timeStr(s.ts).slice(11)+(c?' · '+esc(c.name):' · نقدي')+'</div><div class="rec">'+esc(receiptText(s))+'</div>';
+ var h='<h3>فاتورة '+s.id+'</h3><div class="s" style="margin-bottom:6px">'+dayKey(s.ts)+' · '+timeStr(s.ts).slice(11)+(c?' · '+esc(c.name):' · نقدي')+'</div><div class="rec">'+esc(receiptText(s))+'</div>'+invProfitHtml(s);
  h+='<label>تاريخ الفاتورة</label><input id="sm_date" type="date" value="'+dayKey(s.ts)+'"><button class="btn" style="background:#c98a00" onclick="saleDateSave('+s.id+')">حفظ التاريخ</button>';
  var rrs=(S.returns||[]).filter(function(r){return r.sid===s.id});
  if(rrs.length)h+='<div class="s" style="margin-top:6px">↩️ رجع من الفاتورة دي: '+rrs.length+' مرتجع · '+money(retSum(rrs))+'</div>';
  h+='<button class="btn" style="background:#c98a00" onclick="retOpen('+s.id+')">↩️ مرتجع من الفاتورة</button>';
+ h+='<button class="btn" style="background:#5b6b7d" onclick="printSale()">🖨️ طباعة الفاتورة</button>';
  h+='<div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إغلاق</button><div style="height:8px"></div><button class="btn red" onclick="delSale('+s.id+')">إلغاء الفاتورة (الكميات ترجع للمخزن)</button>';
  openModal(h)}
 function saleDateSave(sid){var s=S.sales.find(function(x){return x.id===sid});if(!s)return;
