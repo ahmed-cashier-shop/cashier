@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تحديث البرنامج</title>
+<style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#f4f6f8;color:#1b2430;margin:0;padding:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;text-align:center}
+.card{background:#fff;border-radius:14px;padding:18px;max-width:420px;width:100%;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+h1{font-size:19px;margin:0 0 10px}
+p{font-size:15px;line-height:1.7;color:#4a5565;margin:6px 0}
+b{color:#1b6b3a}
+a.btn{display:block;margin-top:14px;background:#3c627f;color:#fff;text-decoration:none;border-radius:10px;padding:14px;font-weight:700;font-size:16px}
+.small{font-size:13px;color:#6b7785;margin-top:12px}
+</style></head><body>
+<div class="card">
+<h1>تحديث البرنامج</h1>
+<p id="st">بنجهّز النسخة الجديدة...</p>
+<p class="small">ده بيشيل نسخة البرنامج القديمة من المتصفح بس. <b>فواتيرك وبياناتك مش هتتأثر خالص</b> — بتفضل زي ما هي على التليفون.</p>
+<a class="btn" id="go" href="./?fresh=1">افتح البرنامج بالنسخة الجديدة</a>
+<p class="small">لو الصفحة ما فتحتش لوحدها، دوس الزرار اللي فوق.</p>
+</div>
+<script>
+(function(){
+ var st=document.getElementById('st');
+ var go=document.getElementById('go');
+ go.href='./?fresh='+Date.now();
+ function finish(){location.replace('./?fresh='+Date.now())}
+ (async function(){
+  try{
+   if('serviceWorker' in navigator){
+    var rs=await navigator.serviceWorker.getRegistrations();
+    for(var i=0;i<rs.length;i++){try{await rs[i].unregister()}catch(e){}}
+   }
+   st.textContent='اتشالت النسخة القديمة — بنشيل الكاش...';
+   if(window.caches){
+    var ks=await caches.keys();
+    for(var j=0;j<ks.length;j++){if(/^cashier-v/.test(ks[j])){try{await caches.delete(ks[j])}catch(e){}}}
+   }
+   st.textContent='تمام ✅ بنفتح البرنامج بالنسخة الجديدة...';
+   setTimeout(finish,1200);
+  }catch(e){st.textContent='دوس الزرار تحت لفتح النسخة الجديدة';}
+ })();
+})();
+</script>
+</body></html>
