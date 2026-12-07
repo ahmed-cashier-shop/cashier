@@ -493,8 +493,16 @@ function salesAllHtml(){var q=salesQ;
  return h+'</div>'}
 /* ---------- صافي ربح الفاتورة (على الشاشة بس) ---------- */
 
+
+function pctTxt(v){if(v===null||v===undefined||!isFinite(v))return 'غير معروف';var x=Math.round(v*10)/10;return ((x%1===0)?String(x):x.toFixed(1))+'%'}
+function marginPct(buy,sell){if(!(sell>0))return null;var b=+buy||0;return (sell-b)/sell*100}
+function itemMarginTxt(it){if(!it||!(it.sell>0))return 'غير معروف';if(!(it.buy>0))return 'غير معروف';return pctTxt(marginPct(it.buy,it.sell))}
+function margUpd(){var b=document.getElementById("f_buy"),s2=document.getElementById("f_sell"),el=document.getElementById("f_marg");if(!b||!s2||!el)return;
+ var buy=num(b.value),sell=num(s2.value);var m=(sell>0&&buy>0)?marginPct(buy,sell):null;
+ el.innerHTML='هامش الربح: <b'+(m!==null&&m<0?' style="color:#c0392b"':'')+'>'+pctTxt(m)+'</b>'+(sell>0&&!(buy>0)?' <span style="color:#a2700a">(سعر الشراء مش متسجل)</span>':'')}
+
 function invProfitLinesHtml(s,rets){
- var h='<table style="margin:2px 0 8px"><tr><th>الصنف</th><th>الكمية × السعر</th><th>التكلفة</th><th>الربح</th></tr>';
+ var h='<table style="margin:2px 0 8px"><tr><th>الصنف</th><th>الكمية × السعر</th><th>التكلفة</th><th>الربح</th><th>هامش الربح</th></tr>';
  (s.lines||[]).forEach(function(l){
   var rq=0,rm=0;
   (rets||[]).forEach(function(r){(r.lines||[]).forEach(function(x){if(x.iid===l.iid){rq=r2(rq+x.qty);if(!x.nc)rm=r2(rm+x.qty*(x.price-x.buy))}})});
@@ -504,7 +512,9 @@ function invProfitLinesHtml(s,rets){
   var profTxt,style='';
   if(l.nc){profTxt='غير معروف'}
   else{var pf=r2(l.qty*(l.price-(l.buy||0))-rm);profTxt=money(pf);if(pf<0)style=' style="color:#c0392b;font-weight:700"'}
-  h+='<tr><td>'+esc(l.name)+'</td><td>'+qtyTxt+'</td><td>'+costTxt+'</td><td'+style+'>'+profTxt+'</td></tr>';
+  var mPct=(l.nc||!(l.price>0))?null:marginPct(l.buy||0,l.price);
+  var mStyle=(mPct!==null&&mPct<0)?' style="color:#c0392b;font-weight:700"':'';
+  h+='<tr><td>'+esc(l.name)+'</td><td>'+qtyTxt+'</td><td>'+costTxt+'</td><td'+style+'>'+profTxt+'</td><td'+mStyle+'>'+pctTxt(mPct)+'</td></tr>';
  });
  return h+'</table>';
 }
@@ -522,6 +532,9 @@ function invProfitHtml(s){
  h+='<div class="item"><span>التكلفة</span><b>'+(ncN?'غير معروفة ('+ncN+' سطر)':money(cost))+'</b></div>';
  if(rets.length)h+='<div class="item"><span>مرتجعات على الفاتورة</span><b>−'+money(rAmt)+'</b></div>';
  h+='<div class="item"><span>صافي الربح'+(rets.length?' بعد المرتجع':'')+'</span><b style="font-size:18px">'+money(prof)+'</b></div>';
+ var netRev=r2(s.lines.reduce(function(a,l){return a+(l.nc?0:l.qty*l.price)},0)-rets.reduce(function(a,r){return a+(r.lines||[]).reduce(function(x,y){return x+(y.nc?0:y.qty*y.price)},0)},0));
+ var invM=(netRev>0)?(prof/netRev*100):null;
+ h+='<div class="item"><span>هامش الربح'+(ncN?' (محسوب على السطور اللي تكلفتها معروفة)':'')+'</span><b'+(invM!==null&&invM<0?' style="color:#c0392b;font-weight:700"':'')+'>'+pctTxt(invM)+'</b></div>';
  if(ncN)h+='<div class="s" style="color:#a2700a;margin-top:6px">⚠️ ربح ناقص: فيه '+ncN+' سطر جاي من فاتورة مستوردة ومسجل من غير تكلفة، فمش داخل في الربح. الرقم اللي فوق مش كامل — الربح الحقيقي أعلى منه.</div>';
  return h+'</div>'}
 
@@ -585,7 +598,7 @@ function itemsListHtml(){var low=S.settings.low;var list=itemsFilter();var sm=so
   if(nop){h+='<div class="item"><div style="flex:1"><div class="n tap" onclick="editItem('+i.id+')">'+esc(i.name)+'</div><div class="s">'+esc(catOf(i))+' · الكمية: <b>'+fmt(i.qty)+'</b></div></div><div><label style="font-size:12px">بيع</label><input class="pin" inputmode="decimal" placeholder="0" value="'+(i.sell>0?i.sell:'')+'" onchange="setP('+i.id+',\'sell\',this.value)"></div><div><label style="font-size:12px">شراء</label><input class="pin" inputmode="decimal" placeholder="0" value="'+(i.buy>0?i.buy:'')+'" onchange="setP('+i.id+',\'buy\',this.value)"></div></div>';return}
   var bq=bucketQty(i.id);
   h+='<div class="item tap" onclick="editItem('+i.id+')"><div><div class="n">'+esc(i.name)+(i.qty<=low?' <span class="tag red">'+(i.qty<=0?"خلص":"قارب على الانتهاء")+'</span>':'')+'</div><div class="s">'+esc(catOf(i))+'</div>'+
-  (i.sell>0?'<div class="s">شراء '+fmt(i.buy)+' · بيع '+fmt(i.sell)+' · ربح القطعة '+fmt(i.sell-i.buy)+'</div>':'<div class="s"><span class="tag red">بدون سعر</span></div>')+(i.buyChg?'<div class="s"><span class="tag">شراء اتغير '+fmt(i.buyChg.from)+' → '+fmt(i.buyChg.to)+' · البيع لسه '+fmt(i.sell)+'</span></div>':'')+'<div class="s">المباع اليوم: <b>'+fmt(sd)+'</b>'+(bq>0?' · <span class="tag">↩️ في مخزن المرتجعات '+fmt(bq)+'</span>':'')+'</div></div>'+
+  (i.sell>0?'<div class="s">شراء '+fmt(i.buy)+' · بيع '+fmt(i.sell)+' · ربح القطعة '+fmt(i.sell-i.buy)+' · هامش '+itemMarginTxt(i)+'</div>':'<div class="s"><span class="tag red">بدون سعر</span></div>')+(i.buyChg?'<div class="s"><span class="tag">شراء اتغير '+fmt(i.buyChg.from)+' → '+fmt(i.buyChg.to)+' · البيع لسه '+fmt(i.sell)+'</span></div>':'')+'<div class="s">المباع اليوم: <b>'+fmt(sd)+'</b>'+(bq>0?' · <span class="tag">↩️ في مخزن المرتجعات '+fmt(bq)+'</span>':'')+'</div></div>'+
   '<div style="text-align:center"><div class="s">الكمية</div><b style="font-size:21px" class="'+(i.qty<=low?"low":"")+'">'+fmt(i.qty)+'</b></div></div>'});
  if(list.length>itemLimit)h+='<div style="height:8px"></div><button class="btn gray" onclick="itemLimit+=200;render()">اعرض المزيد ('+(list.length-itemLimit)+' فاضل)</button>';
  return h}
@@ -602,7 +615,7 @@ function vItems(){
  return h+bucketHtml()}
 function setP(iid,k,v){var x=Math.max(0,num(v));if(!commit(function(){var it=item(iid);if(k==="sell"&&it.sell!==x)delete it.buyChg;it[k]=x}))return;var y=window.scrollY;render();window.scrollTo(0,y);toast('تم الحفظ')}
 function editItem(iid){var i=iid?item(iid):{name:"",buy:"",sell:"",qty:"",cat:""};
- openModal('<h3>'+(iid?"تعديل صنف":"صنف جديد")+'</h3><label>اسم الصنف</label><input id="f_name" value="'+esc(i.name)+'"><div class="row"><div><label>سعر الشراء</label><input id="f_buy" inputmode="decimal" value="'+i.buy+'"></div><div><label>سعر البيع</label><input id="f_sell" inputmode="decimal" value="'+i.sell+'"></div></div>'+
+ openModal('<h3>'+(iid?"تعديل صنف":"صنف جديد")+'</h3><label>اسم الصنف</label><input id="f_name" value="'+esc(i.name)+'"><div class="row"><div><label>سعر الشراء</label><input id="f_buy" inputmode="decimal" value="'+i.buy+'" oninput="margUpd()"></div><div><label>سعر البيع</label><input id="f_sell" inputmode="decimal" value="'+i.sell+'" oninput="margUpd()"></div></div><div class="s" id="f_marg" style="margin:-2px 0 8px">هامش الربح: <b>'+itemMarginTxt(i)+'</b></div>'+
  '<label>الكمية في المخزن</label><input id="f_qty" inputmode="decimal" value="'+i.qty+'">'+catSelect(i.cat||(iid?"أخرى":autoCat(i.name)))+
  (iid?'<label>إضافة كمية جديدة (توريد) تتضاف على الموجود</label><input id="f_add" inputmode="decimal" placeholder="0">':'')+
  '<button class="btn green" onclick="saveItem('+(iid||0)+')">حفظ</button><div style="height:8px"></div>'+(iid?'<button class="btn red" onclick="delItem('+iid+')">حذف الصنف</button><div style="height:8px"></div>':'')+'<button class="btn gray" onclick="closeModal()">إلغاء</button>')}
