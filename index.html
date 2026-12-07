@@ -949,7 +949,7 @@ function spApply(){var d=SP;var det=(d.mode==="det");var rows=[];
 function spOpenLast(){var x=S.lastSp;if(!x)return;var s=S.sales.find(function(v){return v.id===x.id});if(!s){toast("الفاتورة دي اتلغت");return}showReceipt(x.id)}
 
 /* ---------- فواتير الموردين: قايمة / فتح / صورة / تصحيح ---------- */
-var PEND_PHOTO=null,NEWINV=null;
+var PEND_PHOTO=null,NEWINV=null,INV=null;
 function idbOpen(){return new Promise(function(res,rej){try{var r=indexedDB.open("cashier_media",1);r.onupgradeneeded=function(){var db=r.result;if(!db.objectStoreNames.contains("blob"))db.createObjectStore("blob")};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}}catch(e){rej(e)}})}
 function idbPut(k,v){return idbOpen().then(function(db){return new Promise(function(res,rej){var t=db.transaction("blob","readwrite");t.objectStore("blob").put(v,k);t.oncomplete=function(){res(1)};t.onerror=function(){rej(t.error)}})})}
 function idbGet(k){return idbOpen().then(function(db){return new Promise(function(res,rej){var t=db.transaction("blob","readonly");var q=t.objectStore("blob").get(k);q.onsuccess=function(){res(q.result||null)};q.onerror=function(){rej(q.error)}})})}
