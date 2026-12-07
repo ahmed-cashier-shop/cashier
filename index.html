@@ -448,7 +448,7 @@ function profitCard(){
  var mk=profitMon||monKeyNow();var m=monInfo(mk);var cur=(mk===monKeyNow());
  h+='<div style="border-top:1px solid #dfe5ec;margin:10px 0 8px"></div>';
  h+='<div class="row" style="align-items:center"><button class="sm gray" style="flex:0 0 46px" onclick="monShift(-1)">‹</button><div style="flex:1;text-align:center"><b>'+monName(mk)+'</b>'+(cur?' <span class="tag">الشهر الحالي</span>':'')+'</div><button class="sm gray" style="flex:0 0 46px" onclick="monShift(1)">›</button></div>';
- h+='<div class="stats" style="margin:8px 0"><div class="stat g"><span>إجمالي الربح'+(m.nc?' · ربح ناقص':'')+'</span><b>'+money(m.profit)+'</b></div><div class="stat b"><span>إجمالي المبيعات</span><b>'+money(m.sales)+'</b></div><div class="stat"><span>عدد الفواتير</span><b>'+m.n+'</b></div><div class="stat r"><span>المرتجعات</span><b>'+(m.rets?'−'+fmt(m.rets)+' ج.م':'0 ج.م')+'</b></div></div>';
+ h+='<div class="stats" style="margin:8px 0"><div class="stat g"><span>إجمالي الربح'+(m.nc?' · ربح ناقص':'')+'</span><b>'+money(m.profit)+'</b></div><div class="stat b"><span>إجمالي المبيعات (قبل المرتجعات)</span><b>'+money(m.sales)+'</b></div><div class="stat"><span>عدد الفواتير</span><b>'+m.n+'</b></div><div class="stat r"><span>المرتجعات</span><b>'+(m.rets?'−'+fmt(m.rets)+' ج.م':'0 ج.م')+'</b></div></div>';
  if(m.nc)h+='<div class="s" style="color:#a2700a">فيه '+m.nc+' سطر مستورد من غير تكلفة في الشهر ده، فمش داخل في الربح — الربح الحقيقي أعلى من الرقم ده.</div>';
  if(!m.n)h+='<div class="s">مفيش مبيعات في الشهر ده.</div>';
  return h+'</div>'}
