@@ -79,12 +79,12 @@ th{background:#eef2f5;padding:8px 6px;border-bottom:1px solid #cfd8e0}
 </style>
 </head>
 <body>
-<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v38</small></header>
+<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v39</small></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
 "use strict";
-var APPVER="v38";
+var APPVER="v39";
 var KEY="cashier_v1";var LOADWARN="";
 var S=load();
 var tab="home";
@@ -1424,10 +1424,11 @@ render();
   if(SWBAR||document.getElementById("swbar"))return;SWBAR=1;
   var d=document.createElement("div");d.id="swbar";
   d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:9999;background:#1b2430;color:#fff;padding:10px 12px;font-family:inherit;font-size:15px;display:flex;gap:10px;align-items:center;justify-content:center;direction:rtl;box-shadow:0 2px 8px rgba(0,0,0,.3)";
-  d.innerHTML='<span>🔄 فيه تحديث جديد</span><button style="background:#f2a33a;color:#1b2430;border:0;border-radius:8px;padding:9px 14px;font-weight:700;font-family:inherit;font-size:15px">دوس للتحديث</button>';
+  d.innerHTML='<span style="flex:0 0 auto">🔄 فيه تحديث جديد</span><button style="background:#f2a33a;color:#1b2430;border:0;border-radius:8px;padding:9px 14px;font-weight:700;font-family:inherit;font-size:15px">دوس للتحديث</button><a href="update.html" style="color:#9fd0ff;font-size:13px;text-decoration:underline;flex:0 0 auto">مش بيتحدث؟</a>';
   d.querySelector("button").onclick=function(){
+   var done=false;
    try{if(SWREG&&SWREG.waiting)SWREG.waiting.postMessage({type:"skip_waiting"})}catch(e){}
-   try{location.reload()}catch(e){}
+   setTimeout(function(){if(done)return;done=true;try{location.replace("?fresh="+Date.now())}catch(e){try{location.reload()}catch(x){}}},700);
   };
   document.body.appendChild(d);
  }
