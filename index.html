@@ -75,16 +75,16 @@ th{background:#eef2f5;padding:8px 6px;border-bottom:1px solid #cfd8e0}
 .tile b{display:block;font-size:34px;margin-bottom:6px}
 .tile.o{background:linear-gradient(160deg,#f5b04c,#e08f1c)}
 @media print{.noprint{display:none!important}}
-@media print{body.printing>*{display:none!important}body.printing #modal{display:block!important;position:static!important;background:#fff!important;padding:0!important}body.printing #modal .noprint,body.printing #modal button,body.printing #modal input,body.printing #modal label,body.printing #modal .s{display:none!important}body.printing #modal .rec{border:none!important;background:#fff!important;padding:0!important;font-size:15px}}
+@media print{body.printing #modal img{max-width:100%!important;max-height:90mm;display:block!important}body.printing>*{display:none!important}body.printing #modal{display:block!important;position:static!important;background:#fff!important;padding:0!important}body.printing #modal .noprint,body.printing #modal button,body.printing #modal input,body.printing #modal label,body.printing #modal .s{display:none!important}body.printing #modal .rec{border:none!important;background:#fff!important;padding:0!important;font-size:15px}}
 </style>
 </head>
 <body>
-<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v39</small></header>
+<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v40</small></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
 "use strict";
-var APPVER="v39";
+var APPVER="v40";
 var KEY="cashier_v1";var LOADWARN="";
 var S=load();
 var tab="home";
@@ -631,10 +631,54 @@ function edSave(){
 
 function printSale(){document.body.classList.add("printing");try{window.print()}catch(e){toast("الطباعة مش متاحة هنا")}setTimeout(function(){document.body.classList.remove("printing")},800)}
 try{window.addEventListener("beforeprint",function(){if(document.getElementById("modal"))document.body.classList.add("printing")});window.addEventListener("afterprint",function(){document.body.classList.remove("printing")})}catch(e){}
+function salePhotoHtml(s){
+ var h='<div style="margin-top:12px">';
+ if(s.photo){
+  h+='<img src="'+s.photo+'" onclick="viewSalePhoto('+s.id+')" style="width:100%;border-radius:10px;border:1px solid #e2e8ee;display:block">';
+  h+='<div class="row" style="margin-top:8px"><button class="btn gray" onclick="salePhotoPick('+s.id+')">📷 تغيير الصورة</button><button class="btn red" onclick="salePhotoDel('+s.id+')">حذف الصورة</button></div>';
+  if(navigator.canShare)h+='<button class="btn" style="background:#25a244" onclick="shareSalePhoto('+s.id+')">📤 مشاركة الصورة</button>';
+ }else{
+  h+='<button class="btn" style="background:#5b6b7d" onclick="salePhotoPick('+s.id+')">📷 ضيف صورة للفاتورة</button>';
+ }
+ h+='<div class="s" style="margin-top:6px">الصورة بتتحفظ مع الفاتورة، وبتطلع في الطباعة ومع النسخة الاحتياطية.</div>';
+ return h+'</div>'}
+function salePhotoPick(sid){
+ var s=S.sales.find(function(x){return x.id===sid});if(!s)return;
+ var f=document.createElement("input");f.type="file";f.accept="image/*";f.style.display="none";
+ f.onchange=function(){
+  var fl=f.files&&f.files[0];if(!fl)return;
+  toast("جاري تجهيز الصورة...");
+  var rd=new FileReader();rd.onerror=function(){toast("تعذر قراءة الصورة")};
+  rd.onload=function(){var im=new Image();im.onerror=function(){toast("الصورة غير صالحة")};
+   im.onload=function(){var out="",mx=1000,q=0.62;
+    for(var t=0;t<3;t++){var sc=Math.min(1,mx/Math.max(im.width,im.height));var cv=document.createElement("canvas");cv.width=Math.max(1,Math.round(im.width*sc));cv.height=Math.max(1,Math.round(im.height*sc));var cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(im,0,0,cv.width,cv.height);out=cv.toDataURL("image/jpeg",q);if(out.length<300000)break;mx=Math.round(mx*0.75);q=0.5}
+    var left=4500000-storeUsed()-out.length*2;
+    if(left<0){toast("المساحة قربت تخلص — احفظ نسخة احتياطية وامسح صور قديمة الأول");return}
+    if(!commit(function(){s.photo=out}))return;
+    saleModal(sid);toast("اتحفظت صورة الفاتورة ("+Math.round(out.length/1024)+" ك.ب)"+(left<1000000?" — المساحة قربت تخلص":""))};
+   im.src=rd.result};
+  rd.readAsDataURL(fl)};
+ document.body.appendChild(f);f.click()}
+function viewSalePhoto(sid){var s=S.sales.find(function(x){return x.id===sid});if(!s||!s.photo)return;
+ openModal('<h3>صورة الفاتورة '+s.id+'</h3><img src="'+s.photo+'" style="width:100%;border-radius:10px"><div style="height:8px"></div><button class="btn gray" onclick="saleModal('+sid+')">رجوع</button>')}
+function salePhotoDel(sid){var s=S.sales.find(function(x){return x.id===sid});if(!s||!s.photo)return;
+ if(!confirm("حذف صورة الفاتورة؟"))return;
+ if(!commit(function(){delete s.photo}))return;
+ saleModal(sid);toast("اتمسحت الصورة")}
+function shareSalePhoto(sid){var s=S.sales.find(function(x){return x.id===sid});if(!s||!s.photo)return;
+ try{
+  var parts=String(s.photo).split(","),bin=atob(parts[1]||""),arr=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+  var blob=new Blob([arr],{type:"image/jpeg"});
+  var file=new File([blob],"invoice-"+s.id+".jpg",{type:"image/jpeg"});
+  if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file],text:"فاتورة "+s.id}).catch(function(){});
+  else{viewSalePhoto(sid);toast("المشاركة مش متاحة هنا — اضغط مطول على الصورة واحفظها")}
+ }catch(e){toast("المشاركة مش متاحة هنا")}}
+
 function saleModal(sid){var s=S.sales.find(function(x){return x.id===sid});if(!s)return;
  var c=s.cid?cust(s.cid):null;
  var _rec="",_prof="";try{_rec=receiptText(s)}catch(e){_rec="فاتورة "+s.id}try{_prof=invProfitHtml(s)}catch(e){_prof=''}
- var h='<h3>فاتورة '+s.id+'</h3><div class="s" style="margin-bottom:6px">'+dayKey(s.ts)+' · '+timeStr(s.ts).slice(11)+(c?' · '+esc(c.name):' · نقدي')+'</div><div class="rec">'+esc(_rec)+'</div>'+_prof;
+ var h='<h3>فاتورة '+s.id+'</h3><div class="s" style="margin-bottom:6px">'+dayKey(s.ts)+' · '+timeStr(s.ts).slice(11)+(c?' · '+esc(c.name):' · نقدي')+'</div><div class="rec">'+esc(_rec)+'</div>'+_prof+salePhotoHtml(s);
  h+='<label>تاريخ الفاتورة</label><input id="sm_date" type="date" value="'+dayKey(s.ts)+'"><button class="btn" style="background:#c98a00" onclick="saleDateSave('+s.id+')">حفظ التاريخ</button>';
  var rrs=(S.returns||[]).filter(function(r){return r.sid===s.id});
  if(rrs.length)h+='<div class="s" style="margin-top:6px">↩️ رجع من الفاتورة دي: '+rrs.length+' مرتجع · '+money(retSum(rrs))+'</div>';
