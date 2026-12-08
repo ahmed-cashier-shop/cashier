@@ -79,12 +79,12 @@ th{background:#eef2f5;padding:8px 6px;border-bottom:1px solid #cfd8e0}
 </style>
 </head>
 <body>
-<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v40</small></header>
+<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v41</small></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
 "use strict";
-var APPVER="v40";
+var APPVER="v41";
 var KEY="cashier_v1";var LOADWARN="";
 var S=load();
 var tab="home";
@@ -1051,7 +1051,29 @@ if(!LOADWARN&&!save()){}
 var EXPCATS=["إيجار","كهرباء","رواتب","بضاعة","مواصلات","أخرى"];
 var expPer="day",teamSec="emp";
 
-function vHome(){return lowAlert()+'<div class="tiles"><button class="tile o" onclick="go(\'pos\')"><b>🛒</b>بيع سريع</button><button class="tile" onclick="go(\'shop\')"><b>🧾</b>مبيعات المحل</button><button class="tile" style="background:#c98a00;color:#fff" onclick="retPick()"><b>↩️</b>مرتجع</button><button class="tile" onclick="go(\'items\')"><b>📦</b>الأصناف</button></div>'+profitCard()}
+function dataEmpty(){var t=S||{};function n(a){return (a&&a.length)||0}
+ return !n(t.sales)&&!n(t.customers)&&!n(t.payments)&&!n(t.expenses)&&!n(t.items)&&!n(t.invs)&&!n(t.returns)&&!n(t.empEarn)&&!n(t.supTx)&&!n(t.employees)&&!n(t.suppliers)&&!n(t.charges)}
+function noDataNote(){if(!dataEmpty())return '';
+ return '<div class="card" style="background:#f7f9fb;border:1px solid #e1e6eb;box-shadow:none"><div style="font-size:14px;line-height:1.7;color:#4a5565">المتصفح ده مفيهوش بيانات محفوظة. بياناتك زي ما هي في المتصفح اللي كنت بتستخدمه قبل كده.</div></div>'}
+var INSTALL_EVT=null;
+function isStandalone(){try{return (window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true}catch(e){return false}}
+function inAppBrowser(){var u=navigator.userAgent||"";return /WhatsApp|FBAN|FBAV|Instagram|Line\/|Twitter/i.test(u)}
+function installBox(){
+ if(isStandalone())return '';
+ if(inAppBrowser())return '<div class="card"><div style="font-size:14.5px;line-height:1.75">إنت فاتح البرنامج من جوّه تطبيق تاني (زي واتساب)، والتثبيت مش شغال من هنا. افتحه في Chrome الأول وبعدين ثبّته.</div><button class="btn" style="margin-top:8px" onclick="openInChrome()">افتحه في Chrome</button></div>';
+ var ua=navigator.userAgent||"";
+ if(/iPhone|iPad|iPod/.test(ua)&&!/CriOS|FxiOS/.test(ua))return '<div class="card"><div style="font-size:14.5px;line-height:1.75">عشان تحطه على الشاشة الرئيسية: دوس زر المشاركة تحت ⬆️ وبعدين «إضافة إلى الشاشة الرئيسية».</div></div>';
+ if(INSTALL_EVT)return '<div class="card"><button class="btn green" onclick="doInstall()">📲 ثبّت البرنامج على الشاشة</button></div>';
+ return ''}
+function doInstall(){var e=INSTALL_EVT;if(!e)return;INSTALL_EVT=null;try{e.prompt()}catch(x){}setTimeout(function(){try{render()}catch(x){}},800)}
+function openInChrome(){var url=location.origin+location.pathname;
+ var intent="intent://"+url.replace(/^https?:\/\//,"")+"#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url="+encodeURIComponent(url)+";end";
+ try{location.href=intent}catch(e){}
+ setTimeout(function(){try{if(!document.hidden)toast("افتح الرابط ده في Chrome: "+url)}catch(e){}},1500)}
+try{window.addEventListener("beforeinstallprompt",function(e){try{e.preventDefault()}catch(x){}INSTALL_EVT=e;try{render()}catch(x){}})}catch(e){}
+try{window.addEventListener("appinstalled",function(){INSTALL_EVT=null;try{render()}catch(e){}})}catch(e){}
+
+function vHome(){return installBox()+noDataNote()+lowAlert()+'<div class="tiles"><button class="tile o" onclick="go(\'pos\')"><b>🛒</b>بيع سريع</button><button class="tile" onclick="go(\'shop\')"><b>🧾</b>مبيعات المحل</button><button class="tile" style="background:#c98a00;color:#fff" onclick="retPick()"><b>↩️</b>مرتجع</button><button class="tile" onclick="go(\'items\')"><b>📦</b>الأصناف</button></div>'+profitCard()}
 function vHomeBase(){return ""}
 function invPick(){document.getElementById("invf").click()}
 function invLoad(inp){var f=inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){inp.value="";invText(r.result)};r.readAsText(f)}
