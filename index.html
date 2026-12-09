@@ -79,12 +79,12 @@ th{background:#eef2f5;padding:8px 6px;border-bottom:1px solid #cfd8e0}
 </style>
 </head>
 <body>
-<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v44</small></header>
+<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v45</small></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
 "use strict";
-var APPVER="v44";
+var APPVER="v45";
 var KEY="cashier_v1";var LOADWARN="";
 var S=load();
 var tab="home";
@@ -812,9 +812,16 @@ function undoMerge(){var u=S.mergeUndo;if(!u)return;if(!confirm("ترجع الأ
  closeModal();render();toast("تم التراجع")}
 
 /* ---------- العملاء ---------- */
+function custHadCredit(cid){var cc=cust(cid);if(cc&&cc.old)return true;if(S.payments.some(function(p){return p.cid===cid}))return true;if(A("charges").some(function(x){return x.cid===cid}))return true;return S.sales.some(function(x){return x.cid===cid&&saleTotal(x)-x.paid>0.005})}
+function custSettled(c){return owed(c.id)===0&&custHadCredit(c.id)}
+function custRow(c){var o=owed(c.id);return '<div class="item tap" onclick="custDetail('+c.id+')"><div><div class="n">'+esc(c.name)+'</div><div class="s">إجمالي مشترياته: '+fmt(custBought(c.id))+(c.phone?' · '+esc(c.phone):'')+'</div></div><div style="text-align:left">'+(o>0?'<span class="tag red">عليه '+fmt(o)+'</span>':(o<0?'<span class="tag">له '+fmt(-o)+'</span>':'<span class="tag grn">خالص</span>'))+'</div></div>'}
+var custSetOpen=false;
 function custListHtml(){var cq=nzc(custQ),cqd=cq.replace(/\D/g,""),shown=0;var h="";
- S.customers.slice().sort(function(a,b){return owed(b.id)-owed(a.id)}).filter(function(c){if(!cq)return true;if(nzc(c.name).indexOf(cq)>-1)return true;if(cqd&&String(c.phone||"").replace(/\D/g,"").indexOf(cqd)>-1)return true;return false}).forEach(function(c){var o=owed(c.id);shown++;
-  h+='<div class="item tap" onclick="custDetail('+c.id+')"><div><div class="n">'+esc(c.name)+'</div><div class="s">إجمالي مشترياته: '+fmt(custBought(c.id))+(c.phone?' · '+esc(c.phone):'')+'</div></div><div style="text-align:left">'+(o>0?'<span class="tag red">عليه '+fmt(o)+'</span>':(o<0?'<span class="tag">له '+fmt(-o)+'</span>':'<span class="tag grn">خالص</span>'))+'</div></div>'});
+ var list=S.customers.slice().sort(function(a,b){return owed(b.id)-owed(a.id)}).filter(function(c){if(!cq)return true;if(nzc(c.name).indexOf(cq)>-1)return true;if(cqd&&String(c.phone||"").replace(/\D/g,"").indexOf(cqd)>-1)return true;return false});
+ var open=[],done=[];list.forEach(function(c){(custSettled(c)?done:open).push(c)});
+ open.forEach(function(c){shown++;h+=custRow(c)});
+ shown+=done.length;
+ if(done.length){h+='<details style="margin-top:10px"'+((custSetOpen||cq)?' open':'')+' ontoggle="custSetOpen=this.open"><summary style="cursor:pointer;font-weight:700;color:#1d6b3a;padding:8px 2px">✅ حساب تم سداده ('+done.length+')</summary>'+done.map(custRow).join('')+'</details>'}
  if(S.customers.length&&!shown)h+='<div class="empty">مفيش عميل بالاسم ده</div>';
  if(cq)h+='<div class="s">معروض: '+shown+' من '+S.customers.length+'</div>';
  return h}
