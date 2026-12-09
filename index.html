@@ -79,12 +79,12 @@ th{background:#eef2f5;padding:8px 6px;border-bottom:1px solid #cfd8e0}
 </style>
 </head>
 <body>
-<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v46</small></header>
+<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v47</small></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
 "use strict";
-var APPVER="v46";
+var APPVER="v47";
 var KEY="cashier_v1";var LOADWARN="";
 var S=load();
 var tab="home";
@@ -1030,19 +1030,19 @@ function delPay(pid,cid){if(!confirm("حذف الدفعة؟"))return;if(!commit(
 /* ---------- نسخ احتياطي ---------- */
 /* ---------- الخزنة ---------- */
 var cbFilter="all";
-function cbGet(){return S.cashbox||{since:dayKey(Date.now()),open:0,log:[]}}
+function cbGet(){return S.cashbox||null}
 function cbEns(){if(!S.cashbox)S.cashbox={since:dayKey(Date.now()),open:0,log:[]};if(!S.cashbox.log)S.cashbox.log=[]}
-function cbMoves(){var cb=cbGet(),sk=cb.since,o=[];
+function cbMoves(){var cb=cbGet();if(!cb)return [];var sk=cb.since,o=[];
  S.sales.forEach(function(s){var d=dayKey(s.ts);if(d>=sk&&s.paid>0){var c=s.cid?cust(s.cid):null;o.push({d:d,ts:s.ts,id:s.id,a:r2(s.paid),k:"auto",t:"بيع · فاتورة "+s.id+(c?" · "+c.name:"")})}});
  S.payments.forEach(function(p){var d=dayKey(p.ts);if(d>=sk&&p.amount>0){var c=cust(p.cid);o.push({d:d,ts:p.ts,id:p.id,a:r2(p.amount),k:"auto",t:"تحصيل من "+(c?c.name:"عميل")})}});
  A("expenses").forEach(function(x){var d=dayKey(x.ts);if(d>=sk&&x.amount>0){var e=x.eid?emp(x.eid):null;o.push({d:d,ts:x.ts,id:x.id,a:-r2(x.amount),k:"auto",t:(x.kind==="adv"?"سلفة ":"")+(x.cat||"مصروف")+(e?" · "+e.name:"")+(x.note?" · "+x.note:"")})}});
  A("supTx").forEach(function(x){var d=dayKey(x.ts);if(d>=sk&&x.type==="pay"&&x.amount>0){var s=sup(x.sid);o.push({d:d,ts:x.ts,id:x.id,a:-r2(x.amount),k:"auto",t:"دفعة للمورد "+(s?s.name:"")})}});
  (S.returns||[]).forEach(function(r){var d=dayKey(r.ts);if(d>=sk&&r.cash>0)o.push({d:d,ts:r.ts,id:r.id,a:-r2(r.cash),k:"auto",t:"مرتجع كاش"})});
- (cb.log||[]).forEach(function(m){var d=dayKey(m.ts);o.push({d:d,ts:m.ts,id:m.id,a:m.type==="dep"?r2(m.amount):-r2(m.amount),k:"man",mid:m.id,t:(m.type==="dep"?"إيداع يدوي":"سحب يدوي")+(m.note?" · "+m.note:"")})});
+ (cb.log||[]).forEach(function(m){var d=dayKey(m.ts);o.push({d:d,ts:m.ts,id:m.id,pre:d<sk,a:m.type==="dep"?r2(m.amount):-r2(m.amount),k:"man",mid:m.id,t:(m.type==="dep"?"إيداع يدوي":"سحب يدوي")+(m.note?" · "+m.note:"")})});
  o.sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:(b.ts-a.ts)||(b.id-a.id)});return o}
-function cbBal(){var cb=cbGet();return r2((+cb.open||0)+cbMoves().reduce(function(a,m){return a+m.a},0))}
-function cashCard(){return '<div class="card tap" style="background:#eaf6ee;border:1px solid #9cc9aa" onclick="go(\'cash\')"><div class="row" style="align-items:center"><div><b>💰 الخزنة</b><div class="s">اضغط للتفاصيل والإيداع والسحب</div></div><div style="text-align:left"><b style="font-size:22px;color:#1d6b3a">'+money(cbBal())+'</b></div></div></div>'}
-function vCash(){var cb=cbGet(),mv=cbMoves(),bal=cbBal(),td=dayKey(Date.now());
+function cbBal(){var cb=cbGet();if(!cb)return null;return r2((+cb.open||0)+cbMoves().reduce(function(a,m){return a+(m.pre?0:m.a)},0))}
+function cashCard(){if(!cbGet())return '<div class="card tap" style="background:#eaf6ee;border:1px solid #9cc9aa" onclick="go(\'cash\')"><b>💰 الخزنة</b><div class="s">لسه ماتظبطتش. اضغط علشان تبدأها.</div></div>';return '<div class="card tap" style="background:#eaf6ee;border:1px solid #9cc9aa" onclick="go(\'cash\')"><div class="row" style="align-items:center"><div><b>💰 الخزنة</b><div class="s">اضغط للتفاصيل والإيداع والسحب</div></div><div style="text-align:left"><b style="font-size:22px;color:#1d6b3a">'+money(cbBal())+'</b></div></div></div>'}
+function vCash(){var cb=cbGet();if(!cb)return cbSetupHtml(true);var mv=cbMoves(),bal=cbBal(),td=dayKey(Date.now());
  var inT=0,outT=0;mv.forEach(function(m){if(m.d===td){if(m.a>0)inT+=m.a;else outT-=m.a}});
  var h='<div class="card"><h3>💰 الخزنة</h3><div class="total" style="color:'+(bal<0?'#c0392b':'#1d6b3a')+'">'+money(bal)+'</div><div class="s" style="text-align:center;margin-bottom:8px">من '+esc(cb.since)+(cb.open?' · رصيد البداية '+fmt(cb.open):'')+'</div>'+
  '<div class="row"><button class="btn green" onclick="cbAdd(\'dep\')">➕ إيداع</button><button class="btn red" onclick="cbAdd(\'wd\')">➖ سحب</button></div><div style="height:8px"></div>'+
@@ -1051,18 +1051,28 @@ function vCash(){var cb=cbGet(),mv=cbMoves(),bal=cbBal(),td=dayKey(Date.now());
  '<button class="sm gray" style="margin-top:6px" onclick="cbSet()">⚙️ تعديل تاريخ البداية ورصيد البداية</button></div>';
  var list=cbFilter==="man"?mv.filter(function(m){return m.k==="man"}):mv;
  h+='<div class="card"><h3>حركة الخزنة</h3><div class="chips"><button class="'+(cbFilter==="all"?"on":"")+'" onclick="cbFilter=\'all\';render()">الكل</button><button class="'+(cbFilter==="man"?"on":"")+'" onclick="cbFilter=\'man\';render()">اللي بإيدي بس</button></div>';
- list.slice(0,150).forEach(function(m){h+='<div class="item"><div><div class="n">'+esc(m.t)+'</div><div class="s">'+esc(m.d)+(m.k==="man"?' · يدوي':'')+'</div></div><div style="text-align:left"><b class="'+(m.a<0?'low':'')+'" style="'+(m.a>0?'color:#1d6b3a':'')+'">'+(m.a>0?'+':'−')+fmt(Math.abs(m.a))+'</b>'+(m.k==="man"?' <button class="sm red" onclick="cbDel('+m.mid+')">×</button>':'')+'</div></div>'});
+ list.slice(0,150).forEach(function(m){h+='<div class="item"><div><div class="n">'+esc(m.t)+'</div><div class="s">'+esc(m.d)+(m.k==="man"?' · يدوي':'')+(m.pre?' · <span class="low">قبل البداية، مش داخلة في الرصيد</span>':'')+'</div></div><div style="text-align:left"><b class="'+(m.a<0?'low':'')+'" style="'+(m.a>0?'color:#1d6b3a':'')+(m.pre?';opacity:.45':'')+'">'+(m.a>0?'+':'−')+fmt(Math.abs(m.a))+'</b>'+(m.k==="man"?' <button class="sm red" onclick="cbDel('+m.mid+')">×</button>':'')+'</div></div>'});
  if(!list.length)h+='<div class="empty">مفيش حركة لسه</div>';
  if(list.length>150)h+='<div class="s">معروض آخر 150 حركة</div>';
  return h+'</div>'}
-function cbAdd(type){openModal('<h3>'+(type==="dep"?'➕ إيداع في الخزنة':'➖ سحب من الخزنة')+'</h3><label>المبلغ</label><input id="cb_a" inputmode="decimal" autofocus><label>ملاحظة (اختياري)</label><input id="cb_n"><div style="height:8px"></div><button class="btn '+(type==="dep"?'green':'red')+'" onclick="cbSave(\''+type+'\')">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>')}
+function cbAdd(type){var cb0=cbGet();if(!cb0){go('cash');return}if(dayKey(Date.now())<cb0.since){alert('الخزنة بتبدأ يوم '+cb0.since+'. أي إيداع أو سحب قبل التاريخ ده مش هيتحسب. لو عايز تزوّد الفلوس اللي في الخزنة دلوقتي، غيّر «رصيد البداية» بدل الإيداع.');return}openModal('<h3>'+(type==="dep"?'➕ إيداع في الخزنة':'➖ سحب من الخزنة')+'</h3><label>المبلغ</label><input id="cb_a" inputmode="decimal" autofocus><label>ملاحظة (اختياري)</label><input id="cb_n"><div style="height:8px"></div><button class="btn '+(type==="dep"?'green':'red')+'" onclick="cbSave(\''+type+'\')">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>')}
 function cbSave(type){var a=r2(num(document.getElementById("cb_a").value));if(!(a>0)){toast("اكتب المبلغ");return}var n=document.getElementById("cb_n").value.trim();
  if(!commit(function(){cbEns();S.cashbox.log.push({id:id(),ts:Date.now(),type:type,amount:a,note:n})}))return;
  closeModal();render();toast((type==="dep"?"اتزوّد ":"اتسحب ")+fmt(a)+" · الرصيد "+fmt(cbBal()))}
 function cbDel(mid){if(!confirm("أمسح الحركة اليدوية دي؟"))return;if(!commit(function(){cbEns();S.cashbox.log=S.cashbox.log.filter(function(m){return m.id!==mid})}))return;render()}
-function cbSet(){var cb=cbGet();openModal('<h3>⚙️ بداية الخزنة</h3><div class="s" style="margin-bottom:8px">الحركات من التاريخ ده ورايح بس هي اللي بتتحسب. رصيد البداية هو اللي كان في الخزنة قبل التاريخ ده.</div><label>تاريخ البداية</label><input id="cb_d" type="date" value="'+esc(cb.since)+'"><label>رصيد البداية</label><input id="cb_o" inputmode="decimal" value="'+(cb.open||0)+'"><div style="height:8px"></div><button class="btn green" onclick="cbSetSave()">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>')}
+function cbSetupHtml(first){var cb=cbGet()||{since:"",open:0};var tm=dayKey(Date.now()+864e5);var d=cb.since||tm;
+ var h='<div class="card"><h3>'+(first?'💰 ابدأ الخزنة':'⚙️ بداية الخزنة')+'</h3>'+
+ '<div class="s" style="margin-bottom:8px"><b>رصيد البداية = الفلوس اللي كانت في الخزنة قبل تاريخ البداية.</b> البرنامج بيجمع عليه كل حركة من تاريخ البداية ورايح (بيع نقدي، تحصيل، مصروفات، دفعات موردين، مرتجع كاش).</div>'+
+ '<div class="card" style="background:#fff4e0;border:1px solid #e0a030"><div class="s">لو عدّيت الفلوس <b>دلوقتي</b> اكتب العدّ ده في رصيد البداية واختار تاريخ البداية <b>بكرة ('+tm+')</b>، علشان بيع النهارده ما يتحسبش مرتين.<br>لو عارف الرصيد <b>من أول النهارده</b> اختار تاريخ النهارده.</div></div>'+
+ '<label>تاريخ البداية</label><input id="cb_d" type="date" value="'+esc(d)+'" oninput="cbSetWarn()"><label>رصيد البداية</label><input id="cb_o" inputmode="decimal" value="'+(cb.open||0)+'">'+
+ '<div id="cb_w" class="low" style="margin:6px 0"></div>'+
+ '<button class="btn green" onclick="cbSetSave()">'+(first?'ابدأ الخزنة':'حفظ')+'</button>'+(first?'':'<div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>')+'</div>';
+ setTimeout(cbSetWarn,0);return h}
+function cbSetWarn(){var el=document.getElementById("cb_w"),d=document.getElementById("cb_d");if(!el||!d)return;var td=dayKey(Date.now());
+ el.textContent=(d.value&&d.value<=td)?"⚠️ حركة النهارده هتتحسب فوق رصيد البداية. لو الرقم اللي كتبته عدّيته دلوقتي، اختار بكرة.":""}
+function cbSet(){var h=cbSetupHtml(false);openModal(h.replace(/^<div class="card">/,'<div>'))}
 function cbSetSave(){var d=document.getElementById("cb_d").value;if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){toast("اكتب تاريخ صحيح");return}var o=r2(num(document.getElementById("cb_o").value));
- if(!commit(function(){cbEns();S.cashbox.since=d;S.cashbox.open=o}))return;closeModal();render();toast("الرصيد "+fmt(cbBal()))}
+ if(!commit(function(){cbEns();S.cashbox.since=d;S.cashbox.open=o}))return;closeModal();render();toast("الخزنة بتبدأ "+d+" · الرصيد "+fmt(cbBal()))}
 function vMore(){var h='<div class="card"><h3>⋯ المزيد</h3><div class="s" style="margin-bottom:8px">كل حاجة مش موجودة في الشريط تحت.</div>';
  h+='<button class="btn green" onclick="go(\'cash\')">💰 الخزنة</button><div style="height:8px"></div>';
  h+='<button class="btn" style="background:#5b6b7d" onclick="go(\'acc\')">💸 حسابات (مصروفات · موظفين · موردين)</button><div style="height:8px"></div>';
