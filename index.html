@@ -79,12 +79,12 @@ th{background:#eef2f5;padding:8px 6px;border-bottom:1px solid #cfd8e0}
 </style>
 </head>
 <body>
-<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v45</small></header>
+<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v46</small></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
 "use strict";
-var APPVER="v45";
+var APPVER="v46";
 var KEY="cashier_v1";var LOADWARN="";
 var S=load();
 var tab="home";
@@ -121,9 +121,9 @@ function soldToday(iid){var q=0;todaySales().forEach(function(s){s.lines.forEach
 var TABS=[["home","🏠","الرئيسية"],["pos","🛒","كاشير"],["shop","🧾","مبيعات المحل"],["today","📊","المبيعات"],["items","📦","المخزن"],["cust","👥","العملاء"],["more","⋯","المزيد"]];
 function render(){
  document.getElementById("hdate").textContent=dayKey(Date.now());
- var navOn=((tab==="acc"||tab==="bk"||tab==="exp"||tab==="team")?"more":tab);
+ var navOn=((tab==="acc"||tab==="bk"||tab==="exp"||tab==="team"||tab==="cash")?"more":tab);
  document.getElementById("nav").innerHTML=TABS.map(function(t){return '<button class="'+(t[0]===navOn?"on":"")+'" onclick="go(\''+t[0]+'\')"><b>'+t[1]+'</b>'+t[2]+'</button>'}).join("");
- var h={home:vHome,pos:vPos,shop:vShop,today:vToday,sales:vToday,items:vItems,cust:vCust,exp:vAcc,team:vAcc,acc:vAcc,more:vMore,bk:vMoreBackup}[tab]();
+ var h={home:vHome,pos:vPos,shop:vShop,today:vToday,sales:vToday,items:vItems,cust:vCust,exp:vAcc,team:vAcc,acc:vAcc,more:vMore,bk:vMoreBackup,cash:vCash}[tab]();
  var b="";if(SAVEFAIL||LOADWARN==="storage")b='<div class="card" style="background:#fbe3e0;border:2px solid #c0392b;color:#8e1d12"><b>⚠️ الحفظ على التليفون لا يعمل.</b> أي عمليات جديدة لن تُحفظ. <button class="sm red" onclick="exportJSON(true)">حفظ نسخة احتياطية الآن</button></div>';
  else if(LOADWARN==="corrupt")b='<div class="card" style="background:#fdecc8;border:2px solid #c98a00;color:#6b4a00"><b>⚠️ بيانات قديمة تالفة لم تُقرأ.</b> نسخة منها محفوظة على التليفون. لو عندك نسخة احتياطية استرجعها من تبويب «نسخ احتياطي» ولا تضف بيانات جديدة قبلها.</div>';
  var a=document.getElementById("app");a.innerHTML=b+h;try{lowPushMaybe()}catch(e){}
@@ -1028,7 +1028,43 @@ function delPay(pid,cid){if(!confirm("حذف الدفعة؟"))return;if(!commit(
 
 
 /* ---------- نسخ احتياطي ---------- */
+/* ---------- الخزنة ---------- */
+var cbFilter="all";
+function cbGet(){return S.cashbox||{since:dayKey(Date.now()),open:0,log:[]}}
+function cbEns(){if(!S.cashbox)S.cashbox={since:dayKey(Date.now()),open:0,log:[]};if(!S.cashbox.log)S.cashbox.log=[]}
+function cbMoves(){var cb=cbGet(),sk=cb.since,o=[];
+ S.sales.forEach(function(s){var d=dayKey(s.ts);if(d>=sk&&s.paid>0){var c=s.cid?cust(s.cid):null;o.push({d:d,ts:s.ts,id:s.id,a:r2(s.paid),k:"auto",t:"بيع · فاتورة "+s.id+(c?" · "+c.name:"")})}});
+ S.payments.forEach(function(p){var d=dayKey(p.ts);if(d>=sk&&p.amount>0){var c=cust(p.cid);o.push({d:d,ts:p.ts,id:p.id,a:r2(p.amount),k:"auto",t:"تحصيل من "+(c?c.name:"عميل")})}});
+ A("expenses").forEach(function(x){var d=dayKey(x.ts);if(d>=sk&&x.amount>0){var e=x.eid?emp(x.eid):null;o.push({d:d,ts:x.ts,id:x.id,a:-r2(x.amount),k:"auto",t:(x.kind==="adv"?"سلفة ":"")+(x.cat||"مصروف")+(e?" · "+e.name:"")+(x.note?" · "+x.note:"")})}});
+ A("supTx").forEach(function(x){var d=dayKey(x.ts);if(d>=sk&&x.type==="pay"&&x.amount>0){var s=sup(x.sid);o.push({d:d,ts:x.ts,id:x.id,a:-r2(x.amount),k:"auto",t:"دفعة للمورد "+(s?s.name:"")})}});
+ (S.returns||[]).forEach(function(r){var d=dayKey(r.ts);if(d>=sk&&r.cash>0)o.push({d:d,ts:r.ts,id:r.id,a:-r2(r.cash),k:"auto",t:"مرتجع كاش"})});
+ (cb.log||[]).forEach(function(m){var d=dayKey(m.ts);o.push({d:d,ts:m.ts,id:m.id,a:m.type==="dep"?r2(m.amount):-r2(m.amount),k:"man",mid:m.id,t:(m.type==="dep"?"إيداع يدوي":"سحب يدوي")+(m.note?" · "+m.note:"")})});
+ o.sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:(b.ts-a.ts)||(b.id-a.id)});return o}
+function cbBal(){var cb=cbGet();return r2((+cb.open||0)+cbMoves().reduce(function(a,m){return a+m.a},0))}
+function cashCard(){return '<div class="card tap" style="background:#eaf6ee;border:1px solid #9cc9aa" onclick="go(\'cash\')"><div class="row" style="align-items:center"><div><b>💰 الخزنة</b><div class="s">اضغط للتفاصيل والإيداع والسحب</div></div><div style="text-align:left"><b style="font-size:22px;color:#1d6b3a">'+money(cbBal())+'</b></div></div></div>'}
+function vCash(){var cb=cbGet(),mv=cbMoves(),bal=cbBal(),td=dayKey(Date.now());
+ var inT=0,outT=0;mv.forEach(function(m){if(m.d===td){if(m.a>0)inT+=m.a;else outT-=m.a}});
+ var h='<div class="card"><h3>💰 الخزنة</h3><div class="total" style="color:'+(bal<0?'#c0392b':'#1d6b3a')+'">'+money(bal)+'</div><div class="s" style="text-align:center;margin-bottom:8px">من '+esc(cb.since)+(cb.open?' · رصيد البداية '+fmt(cb.open):'')+'</div>'+
+ '<div class="row"><button class="btn green" onclick="cbAdd(\'dep\')">➕ إيداع</button><button class="btn red" onclick="cbAdd(\'wd\')">➖ سحب</button></div><div style="height:8px"></div>'+
+ '<div class="stats" style="margin:0"><div class="stat g"><span>داخل النهارده</span><b>'+money(r2(inT))+'</b></div><div class="stat r"><span>خارج النهارده</span><b>'+money(r2(outT))+'</b></div></div>'+
+ '<div class="s" style="margin-top:8px">الرصيد بيتحرك لوحده من: البيع النقدي والتحصيل (داخل)، والمصروفات والسلف ودفعات الموردين ومرتجع الكاش (خارج)، وكمان اللي تضيفه أو تسحبه بإيدك. الآجل مش بيدخل.</div>'+
+ '<button class="sm gray" style="margin-top:6px" onclick="cbSet()">⚙️ تعديل تاريخ البداية ورصيد البداية</button></div>';
+ var list=cbFilter==="man"?mv.filter(function(m){return m.k==="man"}):mv;
+ h+='<div class="card"><h3>حركة الخزنة</h3><div class="chips"><button class="'+(cbFilter==="all"?"on":"")+'" onclick="cbFilter=\'all\';render()">الكل</button><button class="'+(cbFilter==="man"?"on":"")+'" onclick="cbFilter=\'man\';render()">اللي بإيدي بس</button></div>';
+ list.slice(0,150).forEach(function(m){h+='<div class="item"><div><div class="n">'+esc(m.t)+'</div><div class="s">'+esc(m.d)+(m.k==="man"?' · يدوي':'')+'</div></div><div style="text-align:left"><b class="'+(m.a<0?'low':'')+'" style="'+(m.a>0?'color:#1d6b3a':'')+'">'+(m.a>0?'+':'−')+fmt(Math.abs(m.a))+'</b>'+(m.k==="man"?' <button class="sm red" onclick="cbDel('+m.mid+')">×</button>':'')+'</div></div>'});
+ if(!list.length)h+='<div class="empty">مفيش حركة لسه</div>';
+ if(list.length>150)h+='<div class="s">معروض آخر 150 حركة</div>';
+ return h+'</div>'}
+function cbAdd(type){openModal('<h3>'+(type==="dep"?'➕ إيداع في الخزنة':'➖ سحب من الخزنة')+'</h3><label>المبلغ</label><input id="cb_a" inputmode="decimal" autofocus><label>ملاحظة (اختياري)</label><input id="cb_n"><div style="height:8px"></div><button class="btn '+(type==="dep"?'green':'red')+'" onclick="cbSave(\''+type+'\')">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>')}
+function cbSave(type){var a=r2(num(document.getElementById("cb_a").value));if(!(a>0)){toast("اكتب المبلغ");return}var n=document.getElementById("cb_n").value.trim();
+ if(!commit(function(){cbEns();S.cashbox.log.push({id:id(),ts:Date.now(),type:type,amount:a,note:n})}))return;
+ closeModal();render();toast((type==="dep"?"اتزوّد ":"اتسحب ")+fmt(a)+" · الرصيد "+fmt(cbBal()))}
+function cbDel(mid){if(!confirm("أمسح الحركة اليدوية دي؟"))return;if(!commit(function(){cbEns();S.cashbox.log=S.cashbox.log.filter(function(m){return m.id!==mid})}))return;render()}
+function cbSet(){var cb=cbGet();openModal('<h3>⚙️ بداية الخزنة</h3><div class="s" style="margin-bottom:8px">الحركات من التاريخ ده ورايح بس هي اللي بتتحسب. رصيد البداية هو اللي كان في الخزنة قبل التاريخ ده.</div><label>تاريخ البداية</label><input id="cb_d" type="date" value="'+esc(cb.since)+'"><label>رصيد البداية</label><input id="cb_o" inputmode="decimal" value="'+(cb.open||0)+'"><div style="height:8px"></div><button class="btn green" onclick="cbSetSave()">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>')}
+function cbSetSave(){var d=document.getElementById("cb_d").value;if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){toast("اكتب تاريخ صحيح");return}var o=r2(num(document.getElementById("cb_o").value));
+ if(!commit(function(){cbEns();S.cashbox.since=d;S.cashbox.open=o}))return;closeModal();render();toast("الرصيد "+fmt(cbBal()))}
 function vMore(){var h='<div class="card"><h3>⋯ المزيد</h3><div class="s" style="margin-bottom:8px">كل حاجة مش موجودة في الشريط تحت.</div>';
+ h+='<button class="btn green" onclick="go(\'cash\')">💰 الخزنة</button><div style="height:8px"></div>';
  h+='<button class="btn" style="background:#5b6b7d" onclick="go(\'acc\')">💸 حسابات (مصروفات · موظفين · موردين)</button><div style="height:8px"></div>';
  h+='<button class="btn green" onclick="go(\'bk\')">💾 نسخ احتياطي وتصدير</button>';
  return h+'</div>'}
@@ -1088,7 +1124,7 @@ function openInChrome(){var url=location.origin+location.pathname;
 try{window.addEventListener("beforeinstallprompt",function(e){try{e.preventDefault()}catch(x){}INSTALL_EVT=e;try{render()}catch(x){}})}catch(e){}
 try{window.addEventListener("appinstalled",function(){INSTALL_EVT=null;try{render()}catch(e){}})}catch(e){}
 
-function vHome(){return installBox()+noDataNote()+lowAlert()+'<div class="tiles"><button class="tile o" onclick="go(\'pos\')"><b>🛒</b>بيع سريع</button><button class="tile" onclick="go(\'shop\')"><b>🧾</b>مبيعات المحل</button><button class="tile" style="background:#c98a00;color:#fff" onclick="retPick()"><b>↩️</b>مرتجع</button><button class="tile" onclick="go(\'items\')"><b>📦</b>الأصناف</button></div>'+profitCard()}
+function vHome(){return installBox()+noDataNote()+lowAlert()+cashCard()+'<div class="tiles"><button class="tile o" onclick="go(\'pos\')"><b>🛒</b>بيع سريع</button><button class="tile" onclick="go(\'shop\')"><b>🧾</b>مبيعات المحل</button><button class="tile" style="background:#c98a00;color:#fff" onclick="retPick()"><b>↩️</b>مرتجع</button><button class="tile" onclick="go(\'items\')"><b>📦</b>الأصناف</button></div>'+profitCard()}
 function vHomeBase(){return ""}
 function invPick(){document.getElementById("invf").click()}
 function invLoad(inp){var f=inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){inp.value="";invText(r.result)};r.readAsText(f)}
