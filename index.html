@@ -79,12 +79,12 @@ th{background:#eef2f5;padding:8px 6px;border-bottom:1px solid #cfd8e0}
 </style>
 </head>
 <body>
-<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v41</small></header>
+<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v42</small></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
 "use strict";
-var APPVER="v41";
+var APPVER="v42";
 var KEY="cashier_v1";var LOADWARN="";
 var S=load();
 var tab="home";
@@ -1020,7 +1020,7 @@ function vMore(){var h='<div class="card"><h3>⋯ المزيد</h3><div class="s
 function vMoreBackup(){
  var hb='<button class="btn gray" onclick="go(\'more\')">رجوع</button><div style="height:8px"></div>';
  var lb=S.lastBackup?timeStr(S.lastBackup):"لم يتم أبدا";var old=!S.lastBackup||(Date.now()-S.lastBackup>7*864e5);
- return hb+'<div class="card"><h3>💾 نسخة احتياطية</h3><p style="margin:0 0 8px;font-size:14px">البيانات محفوظة على تليفونك فقط. لو مسحت بيانات المتصفح أو غيرت التليفون هتضيع. خد نسخة كل يوم أو كل أسبوع وابعتها لنفسك واتساب.</p><div class="'+(old?"low":"")+'" style="margin-bottom:8px">آخر نسخة: '+lb+'</div><button class="btn green" onclick="exportJSON()">حفظ نسخة احتياطية (ملف)</button><div style="height:8px"></div><button class="btn" onclick="document.getElementById(\'impf\').click()">استرجاع من نسخة احتياطية</button><input type="file" id="impf" accept=".json,application/json" style="display:none" onchange="importJSON(this)"></div>'+
+ return hb+'<div class="card"><h3>💾 نسخة احتياطية</h3><p style="margin:0 0 8px;font-size:14px">البيانات محفوظة على تليفونك فقط. لو مسحت بيانات المتصفح أو غيرت التليفون هتضيع. خد نسخة كل يوم أو كل أسبوع وابعتها لنفسك واتساب.</p><div class="'+(old?"low":"")+'" style="margin-bottom:8px">آخر نسخة: '+lb+'</div><button class="btn green" onclick="exportJSON()">حفظ نسخة احتياطية (ملف)</button><div class="s" style="margin:6px 0 8px;line-height:1.7">الملف ده فيه السجلات كلها: الأصناف والمبيعات والعملاء والحسابات، وصور فواتير البيع وصور العملاء. اللي مش جواه: صور وملفات فواتير الموردين — دي محفوظة على التليفون بس.</div><button class="btn" onclick="document.getElementById(\'impf\').click()">استرجاع من نسخة احتياطية</button><input type="file" id="impf" accept=".json,application/json" style="display:none" onchange="importJSON(this)"></div>'+
  '<div class="card"><h3>👷 نسخة الموظف</h3><p style="margin:0 0 8px;font-size:14px">الموظف يشوف الصنف والسعر والكمية بس، من غير سعر الشراء ولا الأرباح ولا العملاء. اضغط الزرار وابعت الملف للموظف واتساب، وهو يفتحه من البرنامج بتاعه. ابعت ملف جديد كل ما الأسعار أو الكميات تتغير.</p><button class="btn green" onclick="shareStaff()">إرسال قايمة الأسعار للموظف</button><div style="height:8px"></div><div class="s" style="font-size:13px;word-break:break-all">رابط برنامج الموظف: https://ahmed-cashier-shop.github.io/cashier/staff.html</div></div>'+
  '<div class="card"><h3>📄 تصدير لإكسل</h3><button class="btn" onclick="exportCSV(\'items\')">الأصناف والمخزن</button><div style="height:8px"></div><button class="btn" onclick="exportCSV(\'sales\')">كل المبيعات</button><div class="s" style="margin:4px 0 8px">ده ملفك إنت: فيه سعر الشراء والربح — متديش الملف ده لعميل.</div><button class="btn" style="background:#5b6b7d" onclick="exportCSV(\'salesCust\')">📤 نسخة للعميل (من غير تكلفة وربح)</button><div class="s" style="margin:4px 0 8px">نفس المبيعات من غير سعر الشراء ومن غير الربح — دي اللي تتديها للعميل.</div><button class="btn" onclick="exportCSV(\'cust\')">العملاء والمديونيات</button></div>'+
  '<div class="card"><h3>📥 استيراد أصناف من إكسل</h3><p style="margin:0 0 6px;font-size:14px">انسخ الصفوف من إكسل والصقها هنا. ترتيب الأعمدة: الاسم، سعر الشراء، سعر البيع، الكمية</p><textarea id="paste" rows="4" placeholder="مثال:&#10;فيشة 16 أمبير  5  8  100"></textarea><button class="btn" onclick="importPaste()">استيراد</button></div>'+
