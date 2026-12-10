@@ -49,6 +49,7 @@ button.sm.red{background:#fbe3e0;color:#c0392b}
 .posbar{position:fixed;left:0;right:0;bottom:60px;z-index:6;background:#fff;border-top:2px solid #3c627f;box-shadow:0 -3px 10px rgba(0,0,0,.18);display:flex;align-items:center;gap:10px;padding:8px 12px}
 .posbar>div{flex:1;display:flex;flex-direction:column;line-height:1.15}.posbar small{font-size:12px;color:#5b6675}.posbar b{font-size:24px;color:#3c627f}
 .posbar button.btn{flex:1.3;width:auto}
+.micbtn{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;border-radius:9px;background:#e4ebf1;color:#3c627f;font-size:17px;line-height:1;padding:0}
 .total{font-size:26px;font-weight:800;text-align:center;color:#3c627f;margin:6px 0}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;display:flex;align-items:flex-end;justify-content:center}
 .modal>div{background:#fff;width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px}
@@ -83,12 +84,12 @@ th{background:#eef2f5;padding:8px 6px;border-bottom:1px solid #cfd8e0}
 </style>
 </head>
 <body>
-<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v48</small></header>
+<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v50</small></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
 "use strict";
-var APPVER="v48";
+var APPVER="v50";
 var KEY="cashier_v1";var LOADWARN="";
 var S=load();
 var tab="home";
@@ -136,6 +137,27 @@ function go(t){tab=t;render();window.scrollTo(0,0)}
 
 /* ---------- كاشير ---------- */
 function cartTotal(){return r2(cart.reduce(function(a,l){return a+lt(l)},0))}
+function srCtor(){return window.SpeechRecognition||window.webkitSpeechRecognition||null}
+function searchBoxHtml(kind,val,oninput,id){
+ var MIC='<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>';
+ var mic=srCtor()?'<button class="micbtn" id="mic_'+kind+'" onclick="srStart(\''+kind+'\')" title="اكتب بالصوت" aria-label="اكتب بالصوت">'+MIC+'</button>':'';
+ return '<div style="position:relative"><input id="'+id+'" placeholder="🔍 ابحث باسم الصنف" value="'+esc(val)+'" oninput="'+oninput+'"'+(mic?' style="padding-left:48px"':'')+'>'+mic+'</div>'}
+var srObj=null,srBusy=false;
+function srStart(kind){
+ if(srBusy){try{srObj.stop()}catch(e){} return}
+ var C=srCtor();if(!C){toast("المتصفح ده مش بيدعم الكتابة بالصوت");return}
+ var r=new C();r.lang="ar-EG";r.continuous=false;r.interimResults=false;r.maxAlternatives=1;
+ srObj=r;srBusy=true;micOn(kind,true);
+ r.onresult=function(e){var t="";try{t=e.results[0][0].transcript||""}catch(x){}srApply(kind,t)};
+ r.onerror=function(e){var m={"not-allowed":"محتاج إذن الميكروفون من إعدادات المتصفح","no-speech":"ماسمعتش حاجة، جرّب تاني","network":"محتاج نت علشان يتعرف على الكلام","service-not-allowed":"خدمة الصوت مش متاحة على الجهاز ده","audio-capture":"مفيش ميكروفون متاح"};toast(m[e.error]||"مش قادر أسمع، جرّب تاني")};
+ r.onend=function(){srBusy=false;micOn(kind,false)};
+ try{r.start()}catch(e){srBusy=false;micOn(kind,false);toast("مش قادر أفتح الميكروفون")}}
+function srApply(kind,t){t=String(t||"").trim();if(!t){toast("ماسمعتش حاجة، جرّب تاني");return}
+ if(kind==="pos"){var e=document.getElementById("psearch");if(e)e.value=t;posSearch(t)}
+ else{var e2=document.getElementById("sh_search");if(e2)e2.value=t;shSearch(t)}
+ toast("سمعت: "+t)}
+function micOn(kind,on){var b=document.getElementById("mic_"+kind);if(!b)return;
+ b.style.background=on?"#c0392b":"#e4ebf1";b.style.color=on?"#fff":"#3c627f";b.style.boxShadow=on?"0 0 0 3px rgba(192,57,43,.25)":"none"}
 function vPos(){
  var tot=cartTotal();
  var paidVal=cartPaidTouched?cartPaid:String(tot);
@@ -143,7 +165,7 @@ function vPos(){
  var ch='<div class="card"><label>العميل</label><select id="pcust" onchange="cartCust=this.value;render()">'+
   '<option value="">نقدي (بدون عميل)</option>'+S.customers.map(function(c){return '<option value="'+c.id+'"'+(String(c.id)===String(cartCust)?" selected":"")+'>'+esc(c.name)+(owed(c.id)>0?" (عليه "+fmt(owed(c.id))+")":"")+'</option>'}).join("")+
   '</select><button class="sm" onclick="addCustomer(true)">+ عميل جديد</button></div>';
- var h='<div class="card"><h3>الأصناف</h3>'+catChips(pcat,'setPcat')+'<input placeholder="🔍 ابحث باسم الصنف" value="'+esc(search)+'" oninput="posSearch(this.value)" id="psearch"><div id="pos_list" class="poslist">'+posListHtml()+'</div></div>';
+ var h='<div class="card"><h3>الأصناف</h3>'+catChips(pcat,'setPcat')+searchBoxHtml('pos',search,'posSearch(this.value)','psearch')+'<div id="pos_list" class="poslist">'+posListHtml()+'</div></div>';
  h+='<div class="card"><h3>السلة</h3>';
  if(!cart.length)h+='<div class="empty">اختار الصنف من فوق علشان يتضاف</div>';
  cart.forEach(function(l,ix){var it=item(l.iid);
@@ -391,7 +413,7 @@ function shopHtml(){
  var d=shDay();var ds=S.sales.filter(function(s){return dayKey(s.ts)===d});
  var dtot=r2(ds.reduce(function(a,s){return a+saleTotal(s)},0)),dcash=r2(ds.reduce(function(a,s){return a+s.paid},0));
  var tot=shTot();var paidV=SH.touched?SH.paid:String(tot);
- var h='<div class="card"><h3>الأصناف</h3><input id="sh_search" placeholder="🔍 ابحث باسم الصنف" value="'+esc(SH.search)+'" oninput="shSearch(this.value)"><div id="sh_list" class="poslist">'+shListHtml()+'</div></div>';
+ var h='<div class="card"><h3>الأصناف</h3>'+searchBoxHtml('shop',SH.search,'shSearch(this.value)','sh_search')+'<div id="sh_list" class="poslist">'+shListHtml()+'</div></div>';
  h+='<div class="card"><h3>🧾 مبيعات المحل</h3><div class="s" style="margin-bottom:6px">سجّل مبيعات اليوم سطر ورا سطر: دوّر على الصنف من فوق، دوس عليه، ظبط الكمية والسعر، وبعدين «سجّل البيعة». كل بيعة بتتسجل فاتورة عادية وبتنزل من المخزن.</div>';
  h+='<label>اليوم</label><input id="sh_date" type="date" value="'+esc(d)+'" onchange="SH.date=this.value;SH.lines=[];SH.touched=false;render()">';
  h+='<div class="stats" style="margin:8px 0"><div class="stat b"><span>مبيعات '+esc(d)+'</span><b>'+money(dtot)+'</b></div><div class="stat"><span>عدد الفواتير</span><b>'+ds.length+'</b></div><div class="stat g"><span>نقدي</span><b>'+money(dcash)+'</b></div><div class="stat r"><span>آجل</span><b>'+money(r2(dtot-dcash))+'</b></div></div>';
