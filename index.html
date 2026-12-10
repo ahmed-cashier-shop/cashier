@@ -49,6 +49,14 @@ button.sm.red{background:#fbe3e0;color:#c0392b}
 .posbar{position:fixed;left:0;right:0;bottom:60px;z-index:6;background:#fff;border-top:2px solid #3c627f;box-shadow:0 -3px 10px rgba(0,0,0,.18);display:flex;align-items:center;gap:10px;padding:8px 12px}
 .posbar>div{flex:1;display:flex;flex-direction:column;line-height:1.15}.posbar small{font-size:12px;color:#5b6675}.posbar b{font-size:24px;color:#3c627f}
 .posbar button.btn{flex:1.3;width:auto}
+.invwrap{border:1px solid #e1e6eb;border-radius:8px;overflow:hidden}
+.invtab{display:grid;grid-template-columns:1fr 58px 76px 26px;gap:6px;align-items:center;padding:7px 6px;border-bottom:1px solid #e3e8ee}
+.invtab:last-child{border-bottom:0}
+.invhead{background:#3c627f;color:#fff;font-weight:700;font-size:13px;border-bottom:0}
+.invhead>div{text-align:center}.invhead>div:first-child{text-align:right;padding-right:4px}
+.invtab .nm{font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.invtab input{margin:0;padding:7px 4px;text-align:center;font-weight:700;font-size:15px}
+.invtab .x{width:26px;height:26px;border:0;border-radius:6px;background:#fbe3e0;color:#c0392b;font-weight:700;padding:0;font-size:14px}
 .total{font-size:26px;font-weight:800;text-align:center;color:#3c627f;margin:6px 0}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;display:flex;align-items:flex-end;justify-content:center}
 .modal>div{background:#fff;width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px}
@@ -83,12 +91,12 @@ th{background:#eef2f5;padding:8px 6px;border-bottom:1px solid #cfd8e0}
 </style>
 </head>
 <body>
-<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v48</small></header>
+<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v49</small></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
 "use strict";
-var APPVER="v48";
+var APPVER="v49";
 var KEY="cashier_v1";var LOADWARN="";
 var S=load();
 var tab="home";
@@ -136,22 +144,55 @@ function go(t){tab=t;render();window.scrollTo(0,0)}
 
 /* ---------- كاشير ---------- */
 function cartTotal(){return r2(cart.reduce(function(a,l){return a+lt(l)},0))}
+function norm(s){return String(s==null?"":s).toLowerCase().replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/[\u064B-\u0652\u0640]/g,"").replace(/\s+/g," ").trim()}
+function saleLines(kind){return kind==="pos"?cart:SH.lines}
+function saleTableHtml(lines,kind){
+ var h='<div class="invwrap"><div class="invtab invhead"><div>اسم الصنف</div><div>الكمية</div><div>السعر</div><div></div></div>';
+ if(!lines.length)h+='<div class="empty">مفيش سطور لسه — دوس على الصنف من فوق، أو اكتب اسمه ودوس «اضف»</div>';
+ lines.forEach(function(l,ix){
+  h+='<div class="invtab"><div class="nm" onclick="lineEdit(\''+kind+'\','+ix+')">'+esc(l.name)+'</div>'+
+  '<input inputmode="decimal" value="'+l.qty+'" onchange="lineQ(\''+kind+'\','+ix+',this.value)">'+
+  '<input inputmode="decimal" value="'+pShow(l)+'" onchange="lineP(\''+kind+'\','+ix+',this.value)">'+
+  '<button class="x" onclick="lineD(\''+kind+'\','+ix+')">✕</button></div>'});
+ return h+'</div>'}
+function lineQ(kind,ix,v){if(kind==="pos")setQty(ix,v);else shSetQ(ix,v)}
+function lineP(kind,ix,v){if(kind==="pos")setPrice(ix,v);else shSetP(ix,v)}
+function lineD(kind,ix){if(kind==="pos")rmLine(ix);else shRm(ix)}
+function lineEdit(kind,ix){var l=saleLines(kind)[ix];if(!l)return;
+ openModal('<h3>تعديل السطر</h3><div class="item"><div><div class="n">'+esc(l.name)+'</div><div class="s">عدّل الكمية أو السعر، أو اكتب الإجمالي على طول</div></div></div>'+
+ '<div class="row"><div><label>الكمية</label><input id="le_q" inputmode="decimal" value="'+l.qty+'"></div><div><label>السعر</label><input id="le_p" inputmode="decimal" value="'+pShow(l)+'"></div><div><label>الإجمالي</label><input id="le_t" inputmode="decimal" value="'+fmt0(lt(l))+'"></div></div>'+
+ '<button class="btn green" onclick="lineEditSave(\''+kind+'\','+ix+')">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>')}
+function lineEditSave(kind,ix){var L=saleLines(kind),l=L[ix];if(!l){closeModal();return}
+ var q=num(document.getElementById("le_q").value),p=num(document.getElementById("le_p").value),t=num(document.getElementById("le_t").value);
+ closeModal();if(!(q>0)){if(kind==="pos")rmLine(ix);else shRm(ix);return}
+ lnQty(l);l.qty=r2(q);lnPrice(l,p);
+ if(t>0&&Math.abs(r2(l.qty*l.price)-t)>0.001)lnTot(l,t);
+ render()}
+function addTop(kind){var q=norm(kind==="pos"?search:SH.search);if(!q){toast("اكتب اسم الصنف الأول");return}
+ var it=S.items.filter(function(i){return norm(i.name).indexOf(q)>-1})[0];
+ if(!it){toast("مفيش صنف بالاسم ده — ضيفه من «الأصناف»");return}
+ pickRow(kind,it.id)}
+function pickRow(kind,id){if(kind==="pos"){search="";addToCart(id)}else{SH.search="";shAdd(id)}
+ var e=document.getElementById(kind==="pos"?"psearch":"sh_search");if(e){try{e.focus();e.setSelectionRange(0,0)}catch(x){}}}
+function cartCountTxt(){return cart.length?("في السلة: "+cart.length+" صنف · "+money(cartTotal())):"السلة فاضية — اكتب اسم الصنف فوق"}
+function shCountTxt(){return SH.lines.length?("في الفاتورة: "+SH.lines.length+" صنف · "+money(shTot())):"الفاتورة فاضية — اكتب اسم الصنف فوق"}
+function cartWarnHtml(lines){var h="";
+ lines.forEach(function(l){var it=item(l.iid);
+  if(l.price<=0)h+='<div class="low">⚠️ '+esc(l.name)+': اكتب سعر البيع</div>';
+  else if(lossKind(l)===2)h+='<div class="low">🔴 '+esc(l.name)+': بتبيع بخسارة (الشراء '+fmt(it.buy)+')</div>';
+  else if(lossKind(l)===1)h+='<div class="low">⚠️ '+esc(l.name)+': بتبيع بسعر الشراء، مفيش ربح</div>';
+  if(it&&l.qty>it.qty)h+='<div class="low">⚠️ '+esc(l.name)+': المتاح في المخزن '+it.qty+' فقط</div>'});
+ return h}
 function vPos(){
  var tot=cartTotal();
  var paidVal=cartPaidTouched?cartPaid:String(tot);
- var matches=[];
  var ch='<div class="card"><label>العميل</label><select id="pcust" onchange="cartCust=this.value;render()">'+
   '<option value="">نقدي (بدون عميل)</option>'+S.customers.map(function(c){return '<option value="'+c.id+'"'+(String(c.id)===String(cartCust)?" selected":"")+'>'+esc(c.name)+(owed(c.id)>0?" (عليه "+fmt(owed(c.id))+")":"")+'</option>'}).join("")+
   '</select><button class="sm" onclick="addCustomer(true)">+ عميل جديد</button></div>';
- var h='<div class="card"><h3>الأصناف</h3>'+catChips(pcat,'setPcat')+'<input placeholder="🔍 ابحث باسم الصنف" value="'+esc(search)+'" oninput="posSearch(this.value)" id="psearch"><div id="pos_list" class="poslist">'+posListHtml()+'</div></div>';
- h+='<div class="card"><h3>السلة</h3>';
- if(!cart.length)h+='<div class="empty">اختار الصنف من فوق علشان يتضاف</div>';
- cart.forEach(function(l,ix){var it=item(l.iid);
-  h+='<div class="cart"><div class="row"><b style="flex:3">'+esc(l.name)+'</b><button class="sm red" style="flex:0 0 auto" onclick="rmLine('+ix+')">حذف</button></div>'+
-  '<div class="row" style="margin-top:6px"><div class="qty"><button onclick="chg('+ix+',-1)">−</button><input inputmode="decimal" value="'+l.qty+'" onchange="setQty('+ix+',this.value)"><button onclick="chg('+ix+',1)">+</button></div>'+
-  '<div><label>سعر البيع</label><input inputmode="decimal" value="'+pShow(l)+'" onchange="setPrice('+ix+',this.value)" style="margin:0"></div>'+
-  '<div><label>الإجمالي</label><input inputmode="decimal" value="'+fmt0(lt(l))+'" onchange="setTot('+ix+',this.value)" style="margin:0;font-weight:700"></div></div>'+
-  (l.price<=0?'<div class="low">⚠️ اكتب سعر البيع لهذا الصنف</div>':'')+(lossKind(l)===2?'<div class="low" style="background:#fbe3e0;border-radius:8px;padding:6px">🔴 بتبيع بخسارة (الشراء '+fmt(it.buy)+')</div>':lossKind(l)===1?'<div class="low" style="background:#fdecc8;color:#7a5200;border-radius:8px;padding:6px">⚠️ بتبيع بسعر الشراء، مفيش ربح</div>':'')+(it&&l.qty>it.qty?'<div class="low">⚠️ المتاح في المخزن '+it.qty+' فقط</div>':'')+'</div>'});
+ var h='<div class="card"><h3>الأصناف</h3>'+catChips(pcat,'setPcat')+
+  '<div class="row"><input placeholder="🔍 ابحث أو اكتب اسم الصنف" value="'+esc(search)+'" oninput="posSearch(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();addTop(\'pos\')}" id="psearch" style="margin:0"><button class="btn" style="flex:0 0 74px;margin:0" onclick="addTop(\'pos\')">اضف</button></div>'+
+  '<div class="s" id="poscnt" style="margin-top:6px">'+cartCountTxt()+'</div><div id="pos_list" class="poslist">'+posListHtml()+'</div></div>';
+ h+='<div class="card"><h3>السلة</h3>'+saleTableHtml(cart,'pos')+cartWarnHtml(cart);
  if(cart.length){
   h+='<div class="total" id="ptotal">الإجمالي: '+money(tot)+'</div>'+
   ch.replace('<div class="card">','<div style="margin:8px 0">').replace(/<\/div>$/,'</div>')+'<label>المدفوع (اتركه كامل لو نقدي، اكتب أقل لو الباقي آجل)</label><input id="ppaid" inputmode="decimal" value="'+esc(paidVal)+'" oninput="cartPaid=this.value;cartPaidTouched=true;upRest()">'+
@@ -165,16 +206,16 @@ function vPos(){
  setTimeout(upRest,0);
  return h;
 }
-function posListHtml(){var q=String(search||"").toLowerCase();
- var matches=S.items.filter(function(i){return (!pcat||catOf(i)===pcat)&&(!q||i.name.toLowerCase().indexOf(q)>-1)});
+function posListHtml(){var q=norm(search);
+ var matches=S.items.filter(function(i){return (!pcat||catOf(i)===pcat)&&(!q||norm(i.name).indexOf(q)>-1)});
  var h="";
  if(!S.items.length)h+='<div class="empty">مفيش أصناف لسه. روح تبويب «الأصناف» وضيف أول صنف.</div>';
- matches.slice(0,60).forEach(function(i){h+='<div class="item tap" onclick="addToCart('+i.id+')"><div><div class="n">'+esc(i.name)+'</div><div class="s">متاح: <span class="'+(i.qty<=0?"low":"")+'">'+i.qty+'</span></div></div>'+(i.sell>0?'<b>'+fmt(i.sell)+' ج</b>':'<span class="tag red">بدون سعر</span>')+'</div>'});
+ matches.slice(0,60).forEach(function(i){h+='<div class="item tap" onclick="pickRow(\'pos\','+i.id+')"><div><div class="n">'+esc(i.name)+'</div><div class="s">متاح: <span class="'+(i.qty<=0?"low":"")+'">'+i.qty+'</span></div></div>'+(i.sell>0?'<b>'+fmt(i.sell)+' ج</b>':'<span class="tag red">بدون سعر</span>')+'</div>'});
  if(matches.length>60)h+='<div class="empty">يظهر أول 60 صنف من '+matches.length+'. اكتب في البحث لتضييق النتائج</div>';
  if(S.items.length&&!matches.length)h+='<div class="empty">لا يوجد صنف بهذا الاسم</div>';
  return h}
 var posT=0;
-function posSearch(v){search=v;clearTimeout(posT);posT=setTimeout(function(){var el=document.getElementById("pos_list");if(el)el.innerHTML=posListHtml()},90)}
+function posSearch(v){search=v;var el=document.getElementById("pos_list");if(el)el.innerHTML=posListHtml()}
 function renderKeep(elid){var el=document.getElementById(elid);var pos=el.selectionStart;render();var e2=document.getElementById(elid);e2.focus();try{e2.setSelectionRange(pos,pos)}catch(e){}}
 function upRest(){var el=document.getElementById("prest");if(!el)return;var tot=cartTotal(),p=num((document.getElementById("ppaid")||{}).value);var r=r2(tot-p);
  el.innerHTML=r>0?'<span class="tag red">الباقي على العميل (آجل): '+fmt(r)+' ج</span>'+(cartCust?'':' <span class="tag">اختار عميل علشان يتسجل الآجل</span>'):(r<0?'<span class="tag">المدفوع أكبر من الإجمالي</span>':'<span class="tag grn">مدفوع بالكامل</span>')}
@@ -372,13 +413,13 @@ function commitSale(lines,cid,paid,dt){var sid=0;
  var ok=commit(function(){var s={id:id(),ts:dateTs(dt),cid:cid,paid:r2(paid),lines:lines.map(function(l){var it=item(l.iid);it.qty=r2(it.qty-l.qty);var o={iid:l.iid,name:l.name,qty:l.qty,price:l.price,buy:it.buy};if(l.tot!=null)o.tot=l.tot;return o})};
   sid=s.id;S.sales.push(s)});
  return ok?sid:0}
-function shListHtml(){var q=String(SH.search||"").toLowerCase();var lst=S.items.filter(function(i){return !q||i.name.toLowerCase().indexOf(q)>-1});
- var h="";lst.slice(0,30).forEach(function(i){h+='<div class="item tap" onclick="shAdd('+i.id+')"><div><div class="n">'+esc(i.name)+'</div><div class="s">متاح: '+fmt(i.qty)+' · بيع '+fmt(i.sell)+'</div></div><b>'+(i.sell>0?fmt(i.sell)+' ج':'بدون سعر')+'</b></div>'});
+function shListHtml(){var q=norm(SH.search);var lst=S.items.filter(function(i){return !q||norm(i.name).indexOf(q)>-1});
+ var h="";lst.slice(0,30).forEach(function(i){h+='<div class="item tap" onclick="pickRow(\'shop\','+i.id+')"><div><div class="n">'+esc(i.name)+'</div><div class="s">متاح: '+fmt(i.qty)+' · بيع '+fmt(i.sell)+'</div></div><b>'+(i.sell>0?fmt(i.sell)+' ج':'بدون سعر')+'</b></div>'});
  if(lst.length>30)h+='<div class="empty">يظهر أول 30 صنف من '+lst.length+'. اكتب في البحث لتضييق النتائج</div>';
  if(!lst.length)h+='<div class="empty">مفيش صنف بالاسم ده</div>';
  return h}
 var shT=0;
-function shSearch(v){SH.search=v;clearTimeout(shT);shT=setTimeout(function(){var el=document.getElementById("sh_list");if(el)el.innerHTML=shListHtml()},90)}
+function shSearch(v){SH.search=v;var el=document.getElementById("sh_list");if(el)el.innerHTML=shListHtml()}
 function shAdd(iid){var l=SH.lines.find(function(x){return x.iid===iid});if(l){lnQty(l);l.qty=r2(l.qty+1)}else{var it=item(iid);SH.lines.push({iid:iid,name:it.name,qty:1,price:it.sell})}SH.touched=false;render()}
 function shRm(ix){SH.lines.splice(ix,1);SH.touched=false;render()}
 function shQty(ix,d){lnQty(SH.lines[ix]);SH.lines[ix].qty=r2(Math.max(0,SH.lines[ix].qty+d));if(SH.lines[ix].qty<=0)SH.lines.splice(ix,1);SH.touched=false;render()}
@@ -390,18 +431,16 @@ function shRest(){var el=document.getElementById("sh_rest");if(!el)return;var t=
 function shopHtml(){
  var d=shDay();var ds=S.sales.filter(function(s){return dayKey(s.ts)===d});
  var dtot=r2(ds.reduce(function(a,s){return a+saleTotal(s)},0)),dcash=r2(ds.reduce(function(a,s){return a+s.paid},0));
- var tot=shTot();var paidV=SH.touched?SH.paid:String(tot);
- var h='<div class="card"><h3>الأصناف</h3><input id="sh_search" placeholder="🔍 ابحث باسم الصنف" value="'+esc(SH.search)+'" oninput="shSearch(this.value)"><div id="sh_list" class="poslist">'+shListHtml()+'</div></div>';
- h+='<div class="card"><h3>🧾 مبيعات المحل</h3><div class="s" style="margin-bottom:6px">سجّل مبيعات اليوم سطر ورا سطر: دوّر على الصنف من فوق، دوس عليه، ظبط الكمية والسعر، وبعدين «سجّل البيعة». كل بيعة بتتسجل فاتورة عادية وبتنزل من المخزن.</div>';
+ var tot=shTot();
+ var h='<div class="card"><h3>الأصناف</h3><div class="row"><input id="sh_search" placeholder="🔍 ابحث أو اكتب اسم الصنف" value="'+esc(SH.search)+'" oninput="shSearch(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();addTop(\'shop\')}" style="margin:0"><button class="btn" style="flex:0 0 74px;margin:0" onclick="addTop(\'shop\')">اضف</button></div><div class="s" id="shcnt" style="margin-top:6px">'+shCountTxt()+'</div><div id="sh_list" class="poslist">'+shListHtml()+'</div></div>';
+ h+='<div class="card"><h3>🧾 مبيعات المحل</h3><div class="s" style="margin-bottom:6px">سجّل مبيعات اليوم سطر ورا سطر، وبعدين «سجّل البيعة». كل بيعة بتتسجل فاتورة عادية وبتنزل من المخزن.</div>';
  h+='<label>اليوم</label><input id="sh_date" type="date" value="'+esc(d)+'" onchange="SH.date=this.value;SH.lines=[];SH.touched=false;render()">';
+ h+=saleTableHtml(SH.lines,'shop')+cartWarnHtml(SH.lines);
  h+='<div class="stats" style="margin:8px 0"><div class="stat b"><span>مبيعات '+esc(d)+'</span><b>'+money(dtot)+'</b></div><div class="stat"><span>عدد الفواتير</span><b>'+ds.length+'</b></div><div class="stat g"><span>نقدي</span><b>'+money(dcash)+'</b></div><div class="stat r"><span>آجل</span><b>'+money(r2(dtot-dcash))+'</b></div></div>';
- 
  if(SH.lines.length){
-  SH.lines.forEach(function(l,ix){h+='<div class="cart"><div class="row"><b style="flex:3">'+esc(l.name)+'</b><button class="sm red" style="flex:0 0 auto" onclick="shRm('+ix+')">حذف</button></div><div class="row" style="margin-top:6px"><div class="qty"><button onclick="shQty('+ix+',-1)">−</button><input inputmode="decimal" value="'+l.qty+'" onchange="shSetQ('+ix+',this.value)"><button onclick="shQty('+ix+',1)">+</button></div><div><label>سعر البيع</label><input inputmode="decimal" value="'+pShow(l)+'" onchange="shSetP('+ix+',this.value)" style="margin:0"></div><div><label>الإجمالي</label><input inputmode="decimal" value="'+fmt0(lt(l))+'" onchange="shSetT('+ix+',this.value)" style="margin:0;font-weight:700"></div></div></div>'});
   h+='<div class="total">الفاتورة الحالية: '+money(tot)+'</div>';
- 
-  h+='<button class="btn green" onclick="shSave()">💾 سجّل البيعة ('+fmt(tot)+' ج.م)</button><div style="height:6px"></div>';
- } else h+='<div class="empty">مفيش سطور لسه - دوس على الصنف من فوق</div>';
+  h+='<button class="btn green" onclick="shSave()">💾 سجّل البيعة ('+fmt(tot)+' ج.م)</button>';
+ }
  h+='<div style="height:10px"></div><button class="btn" style="background:#5b6b7d" onclick="shClose()">✅ خلصت اليوم - ملخص اليوم</button></div>';
  if(SH.lines.length)h+='<div style="height:126px"></div><div class="posbar"><div><small>الفاتورة الحالية</small><b>'+money(tot)+'</b></div><button class="btn green" onclick="shSave()">💾 سجّل البيعة</button></div>';
  setTimeout(shRest,0);
