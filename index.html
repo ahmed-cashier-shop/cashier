@@ -84,12 +84,12 @@ th{background:#eef2f5;padding:8px 6px;border-bottom:1px solid #cfd8e0}
 </style>
 </head>
 <body>
-<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v50</small></header>
+<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v51</small></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
 "use strict";
-var APPVER="v50";
+var APPVER="v51";
 var KEY="cashier_v1";var LOADWARN="";
 var S=load();
 var tab="home";
@@ -165,9 +165,9 @@ function vPos(){
  var ch='<div class="card"><label>العميل</label><select id="pcust" onchange="cartCust=this.value;render()">'+
   '<option value="">نقدي (بدون عميل)</option>'+S.customers.map(function(c){return '<option value="'+c.id+'"'+(String(c.id)===String(cartCust)?" selected":"")+'>'+esc(c.name)+(owed(c.id)>0?" (عليه "+fmt(owed(c.id))+")":"")+'</option>'}).join("")+
   '</select><button class="sm" onclick="addCustomer(true)">+ عميل جديد</button></div>';
- var h='<div class="card"><h3>الأصناف</h3>'+catChips(pcat,'setPcat')+searchBoxHtml('pos',search,'posSearch(this.value)','psearch')+'<div id="pos_list" class="poslist">'+posListHtml()+'</div></div>';
- h+='<div class="card"><h3>السلة</h3>';
- if(!cart.length)h+='<div class="empty">اختار الصنف من فوق علشان يتضاف</div>';
+ var itemsCard='<div class="card"><h3>الأصناف</h3>'+catChips(pcat,'setPcat')+searchBoxHtml('pos',search,'posSearch(this.value)','psearch')+'<div id="pos_list" class="poslist">'+posListHtml()+'</div></div>';
+ var h='<div class="card"><h3>السلة</h3>';
+ if(!cart.length)h+='<div class="empty">اختار الصنف من تحت علشان يتضاف</div>';
  cart.forEach(function(l,ix){var it=item(l.iid);
   h+='<div class="cart"><div class="row"><b style="flex:3">'+esc(l.name)+'</b><button class="sm red" style="flex:0 0 auto" onclick="rmLine('+ix+')">حذف</button></div>'+
   '<div class="row" style="margin-top:6px"><div class="qty"><button onclick="chg('+ix+',-1)">−</button><input inputmode="decimal" value="'+l.qty+'" onchange="setQty('+ix+',this.value)"><button onclick="chg('+ix+',1)">+</button></div>'+
@@ -183,6 +183,7 @@ function vPos(){
   '<div class="row"><button class="btn green" onclick="finishSale()">✅ إتمام البيع</button><button class="btn gray" style="flex:0 0 90px" onclick="clearCart()">مسح</button></div>';
  }
  h+='</div>';
+ h+=itemsCard;
  if(cart.length)h+='<div style="height:126px"></div><div class="posbar"><div><small>الإجمالي</small><b id="pbar_t">'+money(tot)+'</b></div><button class="btn green" onclick="finishSale()">✅ إتمام البيع</button></div>';
  setTimeout(upRest,0);
  return h;
@@ -413,8 +414,8 @@ function shopHtml(){
  var d=shDay();var ds=S.sales.filter(function(s){return dayKey(s.ts)===d});
  var dtot=r2(ds.reduce(function(a,s){return a+saleTotal(s)},0)),dcash=r2(ds.reduce(function(a,s){return a+s.paid},0));
  var tot=shTot();var paidV=SH.touched?SH.paid:String(tot);
- var h='<div class="card"><h3>الأصناف</h3>'+searchBoxHtml('shop',SH.search,'shSearch(this.value)','sh_search')+'<div id="sh_list" class="poslist">'+shListHtml()+'</div></div>';
- h+='<div class="card"><h3>🧾 مبيعات المحل</h3><div class="s" style="margin-bottom:6px">سجّل مبيعات اليوم سطر ورا سطر: دوّر على الصنف من فوق، دوس عليه، ظبط الكمية والسعر، وبعدين «سجّل البيعة». كل بيعة بتتسجل فاتورة عادية وبتنزل من المخزن.</div>';
+ var itemsCard='<div class="card"><h3>الأصناف</h3>'+searchBoxHtml('shop',SH.search,'shSearch(this.value)','sh_search')+'<div id="sh_list" class="poslist">'+shListHtml()+'</div></div>';
+ var h='<div class="card"><h3>🧾 مبيعات المحل</h3><div class="s" style="margin-bottom:6px">سجّل مبيعات اليوم سطر ورا سطر: دوّر على الصنف من تحت، دوس عليه، ظبط الكمية والسعر، وبعدين «سجّل البيعة». كل بيعة بتتسجل فاتورة عادية وبتنزل من المخزن.</div>';
  h+='<label>اليوم</label><input id="sh_date" type="date" value="'+esc(d)+'" onchange="SH.date=this.value;SH.lines=[];SH.touched=false;render()">';
  h+='<div class="stats" style="margin:8px 0"><div class="stat b"><span>مبيعات '+esc(d)+'</span><b>'+money(dtot)+'</b></div><div class="stat"><span>عدد الفواتير</span><b>'+ds.length+'</b></div><div class="stat g"><span>نقدي</span><b>'+money(dcash)+'</b></div><div class="stat r"><span>آجل</span><b>'+money(r2(dtot-dcash))+'</b></div></div>';
  
@@ -423,8 +424,9 @@ function shopHtml(){
   h+='<div class="total">الفاتورة الحالية: '+money(tot)+'</div>';
  
   h+='<button class="btn green" onclick="shSave()">💾 سجّل البيعة ('+fmt(tot)+' ج.م)</button><div style="height:6px"></div>';
- } else h+='<div class="empty">مفيش سطور لسه - دوس على الصنف من فوق</div>';
+ } else h+='<div class="empty">مفيش سطور لسه - دوس على الصنف من تحت</div>';
  h+='<div style="height:10px"></div><button class="btn" style="background:#5b6b7d" onclick="shClose()">✅ خلصت اليوم - ملخص اليوم</button></div>';
+ h+=itemsCard;
  if(SH.lines.length)h+='<div style="height:126px"></div><div class="posbar"><div><small>الفاتورة الحالية</small><b>'+money(tot)+'</b></div><button class="btn green" onclick="shSave()">💾 سجّل البيعة</button></div>';
  setTimeout(shRest,0);
  return h}
