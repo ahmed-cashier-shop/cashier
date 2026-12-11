@@ -1,0 +1,268 @@
+{
+ "type": "item_photos_manifest",
+ "version": 1,
+ "generated": "2026-12-11",
+ "base": "https://ahmed-cashier-shop.github.io/cashier/photos/",
+ "count": 42,
+ "notes": [
+  "الصور من مواقع متاجر (شوف source_page لكل صنف) — للعرض التوضيحي جوه البرنامج بس.",
+  "الأصناف 25 و26 (مفتاح غسالة 5A / مفتاح غسالة 16A تركي) بيشاركوا نفس الصورة: p25.jpg = p26.jpg.",
+  "لفة سلك دش ٣٠ متر (p58 -> p17.jpg) الصورة بتاعة بكرة مكتوب عليها 20M، مش 30 متر.",
+  "18 صنف من دفعة الـ60 مالهمش صورة ومش موجودين هنا (05,08,09,15,16,19,20,24,28,29,32,34,36,38,42,43,45,56).",
+  "أسماء الأصناف هنا زي ما جت من قايمة الأصناف بالحرف؛ المطابقة في البرنامج بتتساهل في الهمزات والتاء المربوطة والأرقام العربي/اللاتيني."
+ ],
+ "items": [
+  {
+   "name": "كشاف طوارئ فينوس ابيض",
+   "file": "p01.jpg",
+   "original_file": "كشاف طوارئ فينوس ابيض.jpg",
+   "source_page": "https://www.rayashop.com/ar/lsjy-led-emergency-light-30-led-white-lj-5930-1-23476"
+  },
+  {
+   "name": "لمبة نيون ١٢٠ سم عادة",
+   "file": "p02.jpg",
+   "original_file": "لمبة نيون ١٢٠ سم عادة.jpg",
+   "source_page": "https://elwardany.shop/products/120cm-white-fluorescent-bulb"
+  },
+  {
+   "name": "لمبة نيون ليد ١٢٠ سم ٢٢وات BM",
+   "file": "p03.jpg",
+   "original_file": "لمبة نيون ليد ١٢٠ سم ٢٢وات BM.jpg",
+   "source_page": "https://elwardany.shop/products/led-tube-light-120-cm-22-watts-whitestar"
+  },
+  {
+   "name": "لمبة نيون ليد ١٢٠ سم ٢٨ وات BM",
+   "file": "p04.jpg",
+   "original_file": "لمبة نيون ليد ١٢٠ سم ٢٨ وات BM.jpg",
+   "source_page": "https://www.led-lightpro.com/produit/tube-led-28w-120cm"
+  },
+  {
+   "name": "بكرة ليد بروفايل ورم ٥ متر",
+   "file": "p05.jpg",
+   "original_file": "بكرة ليد بروفايل ورم ٥ متر.jpg",
+   "source_page": "https://lamba.tech/product/smd-12v-240-chip-%d8%a8%d9%83%d8%b1%d9%87-%d9%84%d9%8a%d8%af-%d8%a8%d8%b1%d9%88%d9%81%d8%a7%d9%8a%d9%84-5%d9%85-%d8%a7%d8%b6%d8%a7%d8%a1%d8%a9-%d9%88%d8%b1%d9%85"
+  },
+  {
+   "name": "مفتاح دفاية 6 طرف",
+   "file": "p06.jpg",
+   "original_file": "مفتاح دفاية 6 طرف.jpg",
+   "source_page": "https://dgco-sy.com/product/%d9%85%d9%81%d8%aa%d8%a7%d8%ad-%d8%b5%d9%88%d8%a8%d9%8a%d8%a9-%d8%a7%d9%88-%d8%af%d9%81%d8%a7%d9%8a%d8%a9-%d8%ab%d9%84%d8%a7%d8%ab%d9%8a"
+  },
+  {
+   "name": "وش فينوس رمادي",
+   "file": "p07.jpg",
+   "original_file": "وش فينوس رمادي.jpg",
+   "source_page": "https://elecadi.com/product/%d8%a7%d9%88%d8%b4%d8%a7%d8%b4-%d9%85%d9%88%d8%af%d8%b1%d9%86-%d8%ac%d9%89-%d9%81%d9%8a%d9%86%d9%88%d8%b3"
+  },
+  {
+   "name": "وش فينوس ابيض",
+   "file": "p08.jpg",
+   "original_file": "وش فينوس ابيض.jpg",
+   "source_page": "https://algendy.net/product/%d9%88%d8%b4-%d8%a3%d8%a8%d9%8a%d8%b6-%d9%81%d9%8a%d9%86%d9%88%d8%b3"
+  },
+  {
+   "name": "وش فينوس بيج كاكاو",
+   "file": "p09.jpg",
+   "original_file": "وش فينوس بيج كاكاو.jpg",
+   "source_page": "https://elgebalyeg.com/product/%d9%88%d8%b4-%d8%ac%d9%84%d8%a7%d9%83%d8%b3%d9%8a-%d8%a8%d9%8a%d8%ac-%d9%83%d8%a7%d9%83%d9%88-%d8%b1%d9%82%d9%85-2-%d9%81%d9%8a%d9%86%d9%88%d8%b3"
+  },
+  {
+   "name": "مفتاح سرعات مروحة حائط شداد",
+   "file": "p10.jpg",
+   "original_file": "مفتاح سرعات مروحة حائط شداد.jpg",
+   "source_page": "https://adwaaeg.com/products/%D9%85%D9%81%D8%AA%D8%A7%D8%AD-%D9%85%D8%B1%D9%88%D8%AD%D8%A9-%D8%B3%D9%82%D9%81-%D9%83%D8%A8%D9%8A%D8%B1-%D8%A8%D9%85%D9%84%D9%81-%D8%B3%D9%84%D9%83-%D9%85%D8%AA%D9%8A%D9%86-%D9%88%D8%B9%D8%A7%D9%84%D9%8A-%D8%A7%D9%84%D8%AC%D9%88%D8%AF%D8%A9-%D8%AA%D8%B5%D9%85%D9%8A%D9%85-%D8%A3%D9%86%D9%8A%D9%82-%D8%A8%D9%85%D9%82%D8%A8%D8%B6-%D8%AF%D9%88%D8%A7%D8%B1"
+  },
+  {
+   "name": "شداد مروحة يمين وشمال",
+   "file": "p11.jpg",
+   "original_file": "شداد مروحة يمين وشمال.jpg",
+   "source_page": "https://dmstore.com.sa/products/3104029"
+  },
+  {
+   "name": "صمولة ريشة توشيبا",
+   "file": "p12.jpg",
+   "original_file": "صمولة ريشة توشيبا.jpg",
+   "source_page": "https://elghazawy.com/en/product/38074270299708/Fresh+fan+blade+nut"
+  },
+  {
+   "name": "صمولة ريشة صينى",
+   "file": "p13.jpg",
+   "original_file": "صمولة ريشة صينى.jpg",
+   "source_page": "https://sewtecstore.com/products/204095a-ch"
+  },
+  {
+   "name": "وصلة شاحن سخان",
+   "file": "p14.jpg",
+   "original_file": "وصلة شاحن سخان.jpg",
+   "source_page": "https://okaziooun.com/shop/product/adapter-for-gas-heaters"
+  },
+  {
+   "name": "مفتاح سخان اولبيمك",
+   "file": "p15.jpg",
+   "original_file": "مفتاح سخان اولبيمك.jpg",
+   "source_page": "https://boussah.sa/products/%D9%85%D9%81%D8%AA%D8%A7%D8%AD-%D8%B3%D8%AE%D8%A7%D9%86-20-%D8%A7%D9%85%D8%A8%D9%8A%D8%B1-%D8%AA%D9%88%D9%81%D9%84"
+  },
+  {
+   "name": "لمبة سخان اوليمك",
+   "file": "p16.jpg",
+   "original_file": "لمبة سخان اوليمك.jpg",
+   "source_page": "https://elkady.shop/product/%d9%84%d9%85%d8%a8%d9%87-%d8%b3%d8%ae%d8%a7%d9%86-%d8%a5%d8%b4%d8%a7%d8%b1%d8%a9"
+  },
+  {
+   "name": "مفتاح غسالة 5A",
+   "file": "p17.jpg",
+   "original_file": "مفتاح غسالة 5A.jpg",
+   "source_page": "https://elwardany.shop/products/16-amp-washing-machine-switch"
+  },
+  {
+   "name": "مفتاح غسالة 16A تركي",
+   "file": "p18.jpg",
+   "original_file": "مفتاح غسالة 16A تركي.jpg",
+   "source_page": "https://elwardany.shop/products/16-amp-washing-machine-switch"
+  },
+  {
+   "name": "كاوتشة صرف",
+   "file": "p19.jpg",
+   "original_file": "كاوتشة صرف.jpg",
+   "source_page": "https://rtizparts.com/products/200867-%D8%AC%D9%84%D8%AF%D8%A9-%D9%85%D8%A7%D9%86%D8%B9%D8%A9-%D9%84%D9%84%D8%AA%D8%B3%D8%B1%D9%8A%D8%A8-%D9%84%D9%85%D8%AE%D8%B1%D8%AC-%D8%A7%D9%84%D8%AA%D8%B5%D8%B1%D9%8A%D9%81-%D9%84%D8%BA%D8%B3%D8%A7%D9%84%D8%A9-lf321"
+  },
+  {
+   "name": "بلف شحن",
+   "file": "p20.jpg",
+   "original_file": "بلف شحن.jpg",
+   "source_page": "https://mizamax.com/product/%d8%a8%d9%84%d9%81-%d9%85%d8%af%d8%ae%d9%84-%d9%85%d9%8a%d8%a7%d9%87-%d8%ba%d8%b3%d8%a7%d9%84%d8%a9-%d8%a7%d9%84-%d8%ac%d9%8a-%d8%b3%d8%a7%d9%85%d8%b3%d9%88%d9%86%d8%ac-%d8%a7%d9%88%d8%aa%d9%88%d9%85"
+  },
+  {
+   "name": "مفتاح كنكة قهوة",
+   "file": "p21.jpg",
+   "original_file": "مفتاح كنكة قهوة.jpg",
+   "source_page": "https://elkady.shop/product/%d9%85%d9%81%d8%aa%d8%a7%d8%ad-%d9%83%d9%86%d9%83%d9%87-%d9%85%d8%af%d9%88%d8%b1"
+  },
+  {
+   "name": "قاعدة كاتل تحت",
+   "file": "p22.jpg",
+   "original_file": "قاعدة كاتل تحت.jpg",
+   "source_page": "https://elkady.shop/product/%d9%82%d8%a7%d8%b9%d8%af%d9%87-%d9%83%d8%a7%d8%aa%d9%84-%d8%a8%d8%b3%d9%84%d9%83"
+  },
+  {
+   "name": "مفتاح كاتل أبيض",
+   "file": "p23.jpg",
+   "original_file": "مفتاح كاتل أبيض.jpg",
+   "source_page": "https://elkady.shop/product/%d8%b7%d9%82%d9%85-%d9%83%d8%a7%d8%aa%d9%84-%d8%a7%d8%a8%d9%8a%d8%b6-%d9%85%d8%b3%d8%aa%d9%88%d8%b1%d8%af"
+  },
+  {
+   "name": "ملف مكواة ورق",
+   "file": "p24.jpg",
+   "original_file": "ملف مكواة ورق.jpg",
+   "source_page": "https://tc-safa.com/product/%d9%87%d9%8a%d8%aa%d8%b1-%d9%85%d9%83%d9%88%d8%a7%d8%a9-%d8%af%d8%a7%d8%a6%d8%b1%d9%8a-%d9%85%d8%b9-%d9%81%d9%8a%d9%88%d8%b2-%d8%ad%d8%b1%d8%a7%d8%b1%d9%8a-2pin-1500w"
+  },
+  {
+   "name": "كابل مكواة",
+   "file": "p25.jpg",
+   "original_file": "كابل مكواة.jpg",
+   "source_page": "https://almogamsishop.com/products/%D8%B3%D9%84%D9%83-%D9%83%D9%87%D8%B1%D8%A8%D8%A7%D8%A1-%D9%84%D9%84%D9%83%D8%A7%D9%88%D9%8A%D8%A9"
+  },
+  {
+   "name": "ترموستات مكواة بخار",
+   "file": "p26.jpg",
+   "original_file": "ترموستات مكواة بخار.jpg",
+   "source_page": "https://protech2026.com/products/kst228-adjustable-iron-thermostat-250v-10a-eb-phza-ycoy"
+  },
+  {
+   "name": "ترموستات مكواة عادة",
+   "file": "p27.jpg",
+   "original_file": "ترموستات مكواة عادة.jpg",
+   "source_page": "https://www.jaye-heater.com/temperature-controller/kst-thermostat/steam-iron-kst-thermostat-temperature.html"
+  },
+  {
+   "name": "مشترك ٣ متر BM",
+   "file": "p28.jpg",
+   "original_file": "مشترك ٣ متر BM.jpg",
+   "source_page": "https://kcsstore.com/product/ilock-no-5068-power-strip-3-universal-outlets/"
+  },
+  {
+   "name": "مشترك 10 متر",
+   "file": "p29.jpg",
+   "original_file": "مشترك 10 متر.jpg",
+   "source_page": "https://fittoolseg.com/product/%d9%85%d8%b4%d8%aa%d8%b1%d9%83-%d9%83%d9%87%d8%b1%d8%a8%d8%a7%d8%a1-%d8%a8%d9%83%d8%b1%d8%a9-4-%d9%81%d8%aa%d8%ad%d8%a9-10-%d9%85%d8%aa%d8%b1-1%d9%85%d9%85-%d9%83%d9%88%d8%af-1103466-made-in-germa"
+  },
+  {
+   "name": "فيشة نتاية I LOCK",
+   "file": "p30.jpg",
+   "original_file": "فيشة نتاية I LOCK.jpg",
+   "source_page": "https://industromarts.com/products/ilock-5001"
+  },
+  {
+   "name": "فيشة دكر I LOCK",
+   "file": "p31.jpg",
+   "original_file": "فيشة دكر I LOCK.jpg",
+   "source_page": "https://fawzyzone.com/product/%d9%81%d9%8a%d8%b4%d8%a9-%d8%af%d9%83%d8%b1-ilock"
+  },
+  {
+   "name": "مفتاح اتوماتيك ديمر ٣٢ امبير",
+   "file": "p32.jpg",
+   "original_file": "مفتاح اتوماتيك ديمر ٣٢ امبير.jpg",
+   "source_page": "https://elgebalyeg.com/product/%d9%85%d9%81%d8%aa%d8%a7%d8%ad-%d8%a7%d9%88%d8%aa%d9%88%d9%85%d8%a7%d8%aa%d9%8a%d9%83-%d8%af%d9%8a%d9%85%d8%b1-%d9%81%d9%8a%d9%86%d9%88%d8%b3-32a"
+  },
+  {
+   "name": "مفتاح اتوماتيك ديمر ٤٠ امبير",
+   "file": "p33.jpg",
+   "original_file": "مفتاح اتوماتيك ديمر ٤٠ امبير.jpg",
+   "source_page": "https://suezcanalinternational.com/product/%d9%85%d9%81%d8%aa%d8%a7%d8%ad-%d8%a7%d9%88%d8%aa%d9%88%d9%85%d8%a7%d8%aa%d9%8a%d9%83-%d9%81%d9%8a%d9%86%d9%88%d8%b3"
+  },
+  {
+   "name": "مفتاح اتوماتيك ديمر ٢٠ امبير ديمر",
+   "file": "p34.jpg",
+   "original_file": "مفتاح اتوماتيك ديمر ٢٠ امبير ديمر.jpg",
+   "source_page": "https://elgebalyeg.com/product/%d9%85%d9%81%d8%aa%d8%a7%d8%ad-%d8%a7%d9%88%d8%aa%d9%88%d9%85%d8%a7%d8%aa%d9%8a%d9%83-%d9%81%d9%8a%d9%86%d9%88%d8%b3-20a"
+  },
+  {
+   "name": "مفتاح اتوماتيك ديمر ٢٥ امبير",
+   "file": "p35.jpg",
+   "original_file": "مفتاح اتوماتيك ديمر ٢٥ امبير.jpg",
+   "source_page": "https://shahinlight.com/shop/%d9%82%d8%a7%d8%b7%d8%b9-%d9%83%d9%87%d8%b1%d8%a8%d8%a7%d8%a1-%d8%a7%d8%aa%d9%88%d9%85%d8%a7%d8%aa%d9%8a%d9%83-%d9%81%d9%8a%d9%86%d9%88%d8%b3"
+  },
+  {
+   "name": "مفتاح اتوماتيك ٦٣ امبير BM",
+   "file": "p36.jpg",
+   "original_file": "مفتاح اتوماتيك ٦٣ امبير BM.jpg",
+   "source_page": "https://algendy.net/product/%d9%85%d9%81%d8%aa%d8%a7%d8%ad-%d8%a3%d8%aa%d9%88%d9%85%d8%a7%d8%aa%d9%8a%d9%83-%d8%a3%d8%ad%d8%a7%d8%af%d9%8a-63-%d8%a3%d9%85%d8%a8%d9%8a%d8%b1-6-%d9%83-%d9%87%d9%8a%d9%85%d9%8a%d9%84"
+  },
+  {
+   "name": "بروتكتور",
+   "file": "p37.jpg",
+   "original_file": "بروتكتور.jpg",
+   "source_page": "https://tejarat-at.valleycom-s2.com/index.php/produit/protecte-camelec"
+  },
+  {
+   "name": "كابل 1×1",
+   "file": "p38.jpg",
+   "original_file": "كابل 1×1.jpg",
+   "source_page": "https://almadarelectric.com/shop/021920"
+  },
+  {
+   "name": "كابل تليفون",
+   "file": "p39.jpg",
+   "original_file": "كابل تليفون.jpg",
+   "source_page": "https://onelinestore.com/product/%d9%83%d8%a7%d8%a8%d9%84-%d8%aa%d9%84%d9%8a%d9%81%d9%88%d9%86-%d8%a8%d8%b7%d9%88%d9%84-5-%d9%85%d8%aa%d8%b1-%d9%84%d9%88%d9%86-%d8%a3%d8%a8%d9%8a%d8%b6"
+  },
+  {
+   "name": "لفة سلك دش ٣٠ متر",
+   "file": "p40.jpg",
+   "original_file": "لفة سلك دش ٣٠ متر.jpg",
+   "source_page": "https://alraee-tech.com/shop/%d8%b3%d9%84%d9%83-%d8%af%d8%b4-30-%d9%85%d8%aa%d8%b1-%d8%b1%d9%85%d8%a7%d8%af%d9%89-96-%d8%b4%d8%b9%d8%b1%d8%a9"
+  },
+  {
+   "name": "متر سلك شعرة ٠.٥ مللى",
+   "file": "p41.jpg",
+   "original_file": "متر سلك شعرة ٠.٥ مللى.jpg",
+   "source_page": "https://gahzly.com/%D9%85%D9%86%D8%AA%D8%AC/elsewedy-flexible-copper-wire-300-500v"
+  },
+  {
+   "name": "متر سلك شعرة ١ مللى",
+   "file": "p42.jpg",
+   "original_file": "متر سلك شعرة ١ مللى.jpg",
+   "source_page": "https://bgelectriccompany.com/product/%d9%84%d9%81%d9%87-%d8%b3%d9%84%d9%83-%d9%86%d8%ad%d8%a7%d8%b3-%d8%b4%d8%b9%d8%b1-1-%d9%85%d9%85-%d8%a7%d9%84%d8%b3%d9%88%d9%8a%d8%af%d9%8a"
+  }
+ ]
+}
