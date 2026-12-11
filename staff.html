@@ -25,6 +25,10 @@ table{width:100%;border-collapse:collapse;font-size:15px}
 th{background:#eef2f5;color:#4a5565;font-weight:600;font-size:13px;padding:8px 6px;text-align:right;border-bottom:1px solid #cfd8e0}
 td{padding:9px 6px;border-bottom:1px solid #e5eaee;text-align:right}
 td.p{font-weight:700;color:#2f506b;white-space:nowrap}td.q{white-space:nowrap}
+.ithumb{width:38px;height:38px;flex:0 0 38px;border-radius:8px;overflow:hidden;background:#eef3f8;border:1px solid #e3e8ee;display:flex;align-items:center;justify-content:center;color:#b9c6d3}
+.ithumb img{width:100%;height:100%;object-fit:cover;display:block}
+.ithumb svg{width:18px;height:18px}
+.inm{display:flex;align-items:center;gap:8px}
 .low{color:#c0392b;font-weight:700}
 .s{font-size:12.5px;color:#6b7686}
 .empty{color:#6b7686;text-align:center;padding:18px 6px}
@@ -41,9 +45,12 @@ try{D=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){D=null}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function fmt(n){n=Math.round(n*100)/100;return n.toLocaleString("en-US",{maximumFractionDigits:2})}
 function nz(s){return String(s==null?"":s).replace(/[٠-٩]/g,function(d){return "٠١٢٣٤٥٦٧٨٩".indexOf(d)}).replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").toLowerCase()}
+function noImgIcon(){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="10" r="1.4"/><path d="M20.5 16.5l-4.5-4.5-5.5 5.5"/></svg>'}
+function thumb(i){return '<div class="ithumb">'+(i&&i.p?'<img src="'+esc(i.p)+'" alt="">':noImgIcon())+'</div>'}
 function applyText(txt){try{var d=JSON.parse(String(txt).trim());if(!d||!Array.isArray(d.items))throw 0;
- var clean={v:1,t:d.t||Date.now(),shop:String(d.shop||""),items:d.items.map(function(i){return {n:String(i.n),c:String(i.c||"أخرى"),s:+i.s||0,q:+i.q||0}})};
- localStorage.setItem(KEY,JSON.stringify(clean));D=clean;cat="";q="";render();alert("تم تحديث الأسعار ("+clean.items.length+" صنف)")}catch(e){alert("الملف أو الكود غير صالح. اطلب من صاحب المحل يبعته تاني.")}}
+ var clean={v:1,t:d.t||Date.now(),shop:String(d.shop||""),items:d.items.map(function(i){return {n:String(i.n),c:String(i.c||"أخرى"),s:+i.s||0,q:+i.q||0,p:String(i.p||"")}})};
+ try{localStorage.setItem(KEY,JSON.stringify(clean))}catch(e){alert("مساحة التخزين على التليفون مش كفاية للقايمة بالصور. ممكن تطلب من صاحب المحل يبعتها من غير صور، أو تمسح بيانات المتصفح الأول.");return}
+ D=clean;cat="";q="";render();alert("تم تحديث الأسعار ("+clean.items.length+" صنف)")}catch(e){alert("الملف أو الكود غير صالح. اطلب من صاحب المحل يبعته تاني.")}}
 function imp(inp){var f=inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){applyAny(r.result);inp.value=""};r.readAsText(f)}
 function impPaste(){var t=document.getElementById("pst").value;if(!t.trim()){alert("الصق الكود الأول");return}applyAny(t)}
 function impClip(){if(!navigator.clipboard||!navigator.clipboard.readText){alert("اللصق التلقائي مش شغال هنا. الصق بإيدك في الخانة.");return}
@@ -77,7 +84,7 @@ function render(){var a=document.getElementById("app");
  var ch='<div class="cchips"><button class="'+(cat?'':'on')+'" onclick="setCat(\'\')">الكل ('+D.items.length+')</button>'+order.map(function(c,ix){return '<button class="'+(cat===c?'on':'')+'" onclick="setCat(O['+ix+'])">'+esc(c)+' ('+cn[c]+')</button>'}).join("")+'</div>';
  window.O=order;
  var nq=nz(q);var list=D.items.filter(function(i){return (!cat||i.c===cat)&&(!nq||nz(i.n).indexOf(nq)>-1)});
- var t='<div class="card" style="padding:0"><table><tr><th>الصنف</th><th>السعر</th><th>الكمية</th></tr>'+list.map(function(i){return '<tr><td>'+esc(i.n)+'</td><td class="p">'+fmt(i.s)+' ج</td><td class="q '+(i.q<=0?'low':'')+'">'+(i.q<=0?'خلص':fmt(i.q))+'</td></tr>'}).join("")+'</table>'+(list.length?'':'<div class="empty">لا يوجد صنف</div>')+'</div>';
+ var t='<div class="card" style="padding:0"><table><tr><th>الصنف</th><th>السعر</th><th>الكمية</th></tr>'+list.map(function(i){return '<tr><td><div class="inm">'+thumb(i)+'<span>'+esc(i.n)+'</span></div></td><td class="p">'+fmt(i.s)+' ج</td><td class="q '+(i.q<=0?'low':'')+'">'+(i.q<=0?'خلص':fmt(i.q))+'</td></tr>'}).join("")+'</table>'+(list.length?'':'<div class="empty">لا يوجد صنف</div>')+'</div>';
  a.innerHTML='<input id="sq" placeholder="🔍 ابحث باسم الصنف" value="'+esc(q)+'" oninput="q=this.value;keep()">'+ch+t+btn}
 function keep(){var el=document.getElementById("sq");var p=el.selectionStart;render();var e=document.getElementById("sq");e.focus();try{e.setSelectionRange(p,p)}catch(x){}}
 render();
