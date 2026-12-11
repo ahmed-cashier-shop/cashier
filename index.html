@@ -87,12 +87,12 @@ th{background:#eef2f5;padding:8px 6px;border-bottom:1px solid #cfd8e0}
 </style>
 </head>
 <body>
-<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v53</small></header>
+<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v54</small></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
 "use strict";
-var APPVER="v53";
+var APPVER="v54";
 var KEY="cashier_v1";var LOADWARN="";
 var S=load();
 var tab="home";
@@ -813,6 +813,7 @@ function vItems(){
  var low=S.settings.low;var nopN=S.items.filter(function(i){return !(i.sell>0)}).length;var lowN=S.items.filter(function(i){return i.qty<=low}).length;var list=itemsFilter();
  var h='<button class="fab" onclick="editItem()" aria-label="إضافة صنف">+</button>';
  var dg=dupeGroups(),ng=nearGroups();if(dg.length||ng.length)h+='<button class="btn" style="background:#c98a00;margin-bottom:8px" onclick="openDupes()">🔁 أصناف مكررة ('+dg.length+' مجموعة'+(ng.length?' · و '+ng.length+' أسماء قريبة':'')+') - اضغط للتجميع</button>';
+ h+='<button class="btn" style="background:#3c627f;margin-bottom:8px" onclick="itemPhotosImport()">🖼️ صور الأصناف من كود</button>';
  h+=lowAlert();h+='<div class="chips"><button class="'+(nop?'':'on')+'" onclick="nop=false;lowOnly=false;render()">الكل ('+S.items.length+')</button><button class="'+(lowOnly?'on':'')+'" onclick="lowOnly=true;nop=false;render()">⚠️ قربت تنتهي ('+lowN+')</button><button class="'+(nop?'on':'')+'" onclick="nop=true;lowOnly=false;render()">بدون سعر ('+nopN+')</button></div>'+catChips(icat,'setIcat')+'<button class="sm" style="margin:0 0 8px" onclick="addCat()">+ قسم جديد</button><input id="isearch" placeholder="🔍 ابحث" value="'+esc(itemSearch)+'" oninput="itemsSearch(this.value)">';
  var val=0,cost=0;S.items.forEach(function(i){val+=i.qty*i.sell;cost+=i.qty*i.buy});
  if(S.items.length)h+='<div class="stats"><div class="stat"><span>قيمة المخزن (شراء)</span><b>'+money(cost)+'</b></div><div class="stat"><span>قيمة المخزن (بيع)</span><b>'+money(val)+'</b></div></div>';
@@ -828,11 +829,83 @@ function editItem(iid){var i=iid?item(iid):{name:"",buy:"",sell:"",qty:"",cat:""
 /* ---------- صورة الصنف ---------- */
 var itemPhoto=null;
 function itemNoImgIcon(){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="10" r="1.4"/><path d="M20.5 16.5l-4.5-4.5-5.5 5.5"/></svg>'}
-function itemThumbHtml(it){return '<div class="ithumb">'+(it&&it.photo?'<img src="'+it.photo+'" alt="">':itemNoImgIcon())+'</div>'}
+function itemThumbHtml(it){var tap=(it&&it.id!=null&&it.photo)?' onclick="event.stopPropagation();viewItemPhoto('+it.id+')"':'';return '<div class="ithumb"'+tap+'>'+(it&&it.photo?'<img src="'+it.photo+'" alt="">':itemNoImgIcon())+'</div>'}
 function itemPhotoPrevHtml(){return itemPhoto?'<img src="'+itemPhoto+'" style="width:72px;height:72px;border-radius:12px;object-fit:cover;display:block;border:1px solid #e2e8ee">':'<div class="ithumb" style="width:72px;height:72px;flex:0 0 72px;border-radius:12px">'+itemNoImgIcon()+'</div>'}
 function itemPhotoFieldHtml(){return '<label>صورة الصنف (اختياري)</label><div class="row" style="align-items:center;margin-bottom:8px"><div id="f_iph" style="flex:0 0 auto">'+itemPhotoPrevHtml()+'</div><div style="flex:1"><button class="sm" id="f_ipbtn" onclick="itemPhotoPick()">📷 '+(itemPhoto?"تغيير الصورة":"ضيف صورة")+'</button><div id="f_ipinfo" class="s"></div></div></div><button class="sm red" id="f_ipdel" style="'+(itemPhoto?"":"display:none")+'" onclick="itemPhotoClear()">شيل الصورة</button>'}
 function itemPhotoRender(){var b=document.getElementById("f_iph");if(b)b.innerHTML=itemPhotoPrevHtml();var d=document.getElementById("f_ipdel");if(d)d.style.display=itemPhoto?"":"none";var k=document.getElementById("f_ipbtn");if(k)k.textContent=itemPhoto?"📷 تغيير الصورة":"📷 ضيف صورة"}
 function itemPhotoClear(){itemPhoto=null;itemPhotoRender();var i=document.getElementById("f_ipinfo");if(i)i.textContent="الصورة هتتشال لما تدوس حفظ"}
+/* ---------- عرض الصورة بالحجم الكبير ---------- */
+function viewItemPhoto(iid){var it=item(iid);if(!it||!it.photo)return;
+ openModal('<h3>'+esc(it.name)+'</h3><img src="'+it.photo+'" style="display:block;width:100%;max-height:58vh;object-fit:contain;border-radius:12px;background:#0f1a24"><div style="height:10px"></div><button class="btn green" onclick="editItem('+iid+')">📷 تغيير الصورة</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إغلاق</button>')}
+/* ---------- تحميل صور الأصناف من كود ---------- */
+var IPH_ROWS=[],IPH_MISS=[],IPH_BAD=[];
+function itemPhotosImport(){openModal('<h3>🖼️ صور الأصناف من كود</h3><div class="s" style="margin-bottom:8px">الصق الكود اللي فيه أسماء الأصناف والصور. هتتغير صورة الصنف بس — الاسم والسعر والكمية والفواتير مش هتتلمس. هتشوف الأول مين اتطابق ومين لأ، ومفيش حاجة بتتحفظ قبل ما تدوس «تطبيق».</div><textarea id="iph_txt" style="width:100%;min-height:150px;font-family:monospace;font-size:12px;direction:ltr;text-align:left" placeholder="{&quot;type&quot;:&quot;item_photos&quot;,&quot;items&quot;:[{&quot;name&quot;:&quot;شيبسي بالملح&quot;,&quot;photo&quot;:&quot;data:image/jpeg;base64,...&quot;}]}"></textarea><div style="height:8px"></div><button class="btn green" onclick="iphGo()">التالي</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>')}
+function iphParse(t){
+ t=String(t||"").replace(/^\uFEFF/,"").trim();var i=t.indexOf("{"),j=t.lastIndexOf("}"),k=t.indexOf("["),l=t.lastIndexOf("]");var d=null;
+ if(i>-1&&j>i){try{d=JSON.parse(t.slice(i,j+1))}catch(e){d=null}}
+ if(!d&&k>-1&&l>k){try{d=JSON.parse(t.slice(k,l+1))}catch(e){d=null}}
+ if(!d)throw 0;
+ var arr=[];
+ if(Array.isArray(d))arr=d;
+ else if(Array.isArray(d.items))arr=d.items;
+ else if(Array.isArray(d.photos))arr=d.photos;
+ else{Object.keys(d).forEach(function(kk){var v=d[kk];if(typeof v==="string")arr.push({name:kk,photo:v});else if(v&&typeof v==="object"){if(!v.name)v.name=kk;arr.push(v)}})}
+ return arr.map(function(x){var nm=String(x.name||x.n||x["اسم"]||"").trim();var src=x.photo||x.p||x.img||x.data||x.url||x.u||"";return {name:nm,src:String(src||"")}}).filter(function(x){return x.name})}
+function iphNorm(src,cb){if(!src){cb(null);return}
+ var im=new Image();im.crossOrigin="anonymous";
+ im.onerror=function(){cb(null)};
+ im.onload=function(){try{var out="",mx=240,q=0.55;
+  for(var t=0;t<3;t++){var sc=Math.min(1,mx/Math.max(im.width,im.height));var cv=document.createElement("canvas");cv.width=Math.max(1,Math.round(im.width*sc));cv.height=Math.max(1,Math.round(im.height*sc));var cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(im,0,0,cv.width,cv.height);out=cv.toDataURL("image/jpeg",q);if(out.length<30000)break;mx=Math.round(mx*0.85);q=0.5}
+  cb(out)}catch(e){cb(null)}};
+ im.src=src}
+function findItemByName(nm){
+ var q=nzc(nm);if(!q)return null;
+ var ex=S.items.filter(function(i){return nzc(i.name)===q});
+ if(ex.length===1)return ex[0];if(ex.length>1)return null;
+ var sq=q.replace(/ /g,"");
+ var ex2=S.items.filter(function(i){return nzc(i.name).replace(/ /g,"")===sq});
+ if(ex2.length===1)return ex2[0];if(ex2.length>1)return null;
+ var qt=q.split(" ").filter(Boolean);
+ var cands=S.items.filter(function(i){var ht=nzc(i.name).split(" ").filter(Boolean);var a=qt.length<=ht.length?qt:ht,b=qt.length<=ht.length?ht:qt;
+  for(var z=0;z<a.length;z++){var tk=a[z];if(tk.length>1&&b.indexOf(tk)<0)return false}return true});
+ if(cands.length===1)return cands[0];
+ return null}
+function iphGo(){var el=document.getElementById("iph_txt");var t=el?el.value:"";if(!t.trim()){toast("الصق الكود الأول");return}
+ var arr;try{arr=iphParse(t)}catch(e){toast("الكود مش مقروء");return}
+ if(!arr.length){toast("مفيش صور في الكود");return}
+ toast("جاري تجهيز الصور...");
+ Promise.all(arr.map(function(x){return new Promise(function(res){iphNorm(x.src,function(u){res({name:x.name,photo:u})})})})).then(function(rows){iphReview(rows)}).catch(function(){toast("تعذر تجهيز الصور")})}
+function iphReview(rows){
+ var matched=[],missing=[],bad=[];
+ rows.forEach(function(r){var it=findItemByName(r.name);
+  if(!it){missing.push(r.name);return}
+  if(!r.photo){bad.push(r.name);return}
+  matched.push({iid:it.id,name:it.name,photo:r.photo,had:!!it.photo})});
+ IPH_ROWS=matched;IPH_MISS=missing;IPH_BAD=bad;
+ var h='<h3>🖼️ مراجعة الصور</h3>';
+ h+='<div class="stats" style="margin:0 0 8px"><div class="stat g"><span>اتطابق</span><b>'+matched.length+'</b></div><div class="stat r"><span>مش لاقي</span><b>'+(missing.length+bad.length)+'</b></div></div>';
+ if(matched.length)h+='<div class="s" style="margin-bottom:4px">دول اللي هيتحفظوا:</div>'+matched.slice(0,40).map(function(m){return '<div class="item" style="padding:6px 4px">'+itemThumbHtml({photo:m.photo})+'<div style="flex:1"><div class="n">'+esc(m.name)+'</div><div class="s">'+(m.had?"هتستبدل الصورة القديمة":"هتتضاف صورة")+'</div></div></div>'}).join('');
+ if(missing.length)h+='<div class="low" style="background:#fdecc8;color:#7a5200;border-radius:8px;padding:8px;margin-top:8px">مش لاقي في المخزن: '+missing.map(esc).join(" · ")+'</div>';
+ if(bad.length)h+='<div class="low" style="background:#fbe3e0;border-radius:8px;padding:8px;margin-top:8px">صورة مش مقروءة: '+bad.map(esc).join(" · ")+'</div>';
+ h+='<label style="margin-top:10px;display:flex;align-items:center;gap:6px"><input type="checkbox" id="iph_repl" style="width:auto;margin:0"> استبدل الصور الموجودة كمان</label>';
+ h+='<button class="btn green" onclick="iphApply()">تطبيق ('+matched.length+' صنف)</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>';
+ openModal(h)}
+function iphApply(){
+ var rows=IPH_ROWS||[];if(!rows.length){toast("مفيش حاجة تتطبق");return}
+ var repl=!!(document.getElementById("iph_repl")||{}).checked;
+ var list=rows.filter(function(r){return repl||!r.had});
+ if(!list.length){toast("كل الأصناف دي عندها صورة بالفعل");return}
+ var addLen=list.reduce(function(a,r){return a+r.photo.length},0);
+ if(4500000-storeUsed()-addLen<0){toast("المساحة مش كفاية للصور دي — احفظ نسخة احتياطية وامسح صور قديمة");return}
+ if(!commit(function(){list.forEach(function(r){var it=item(r.iid);if(it)it.photo=r.photo})}))return;
+ var skipped=rows.length-list.length;
+ var h='<h3>✅ تم تحميل الصور</h3><div class="stats" style="margin:0 0 8px"><div class="stat g"><span>اتحفظت</span><b>'+list.length+'</b></div><div class="stat"><span>اتخطت</span><b>'+skipped+'</b></div></div>';
+ h+='<div class="s">اتحفظت صور: '+list.map(function(r){return esc(r.name)}).join(" · ")+'</div>';
+ if(skipped)h+='<div class="s" style="margin-top:6px">كانت عندها صورة فمتغيرتش: '+rows.filter(function(r){return r.had}).map(function(r){return esc(r.name)}).join(" · ")+'</div>';
+ if(IPH_MISS.length)h+='<div class="low" style="background:#fdecc8;color:#7a5200;border-radius:8px;padding:8px;margin-top:8px">مش لاقي في المخزن: '+IPH_MISS.map(esc).join(" · ")+'</div>';
+ if(IPH_BAD.length)h+='<div class="low" style="background:#fbe3e0;border-radius:8px;padding:8px;margin-top:8px">صورة مش مقروءة: '+IPH_BAD.map(esc).join(" · ")+'</div>';
+ h+='<div style="height:10px"></div><button class="btn gray" onclick="closeModal()">إغلاق</button>';
+ closeModal();render();openModal(h);toast("اتحفظت صور "+list.length+" صنف")}
 function itemPhotoPick(){
  var f=document.createElement("input");f.type="file";f.accept="image/*";f.style.display="none";
  f.onchange=function(){var fl=f.files&&f.files[0];try{f.remove()}catch(e){}if(!fl)return;
