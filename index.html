@@ -87,12 +87,12 @@ th{background:#eef2f5;padding:8px 6px;border-bottom:1px solid #cfd8e0}
 </style>
 </head>
 <body>
-<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v57</small></header>
+<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v58</small></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
 "use strict";
-var APPVER="v57";
+var APPVER="v58";
 var KEY="cashier_v1";var LOADWARN="";
 var S=load();
 var tab="home";
@@ -129,9 +129,9 @@ function soldToday(iid){var q=0;todaySales().forEach(function(s){s.lines.forEach
 var TABS=[["home","🏠","الرئيسية"],["pos","🛒","كاشير"],["shop","🧾","مبيعات المحل"],["today","📊","المبيعات"],["items","📦","المخزن"],["cust","👥","العملاء"],["more","⋯","المزيد"]];
 function render(){
  document.getElementById("hdate").textContent=dayKey(Date.now());
- var navOn=((tab==="acc"||tab==="bk"||tab==="exp"||tab==="team"||tab==="cash")?"more":tab);
+ var navOn=((tab==="acc"||tab==="bk"||tab==="exp"||tab==="team"||tab==="cash"||tab==="assets"||tab==="pnl"||tab==="tb")?"more":tab);
  document.getElementById("nav").innerHTML=TABS.map(function(t){return '<button class="'+(t[0]===navOn?"on":"")+'" onclick="go(\''+t[0]+'\')"><b>'+t[1]+'</b>'+t[2]+'</button>'}).join("");
- var h={home:vHome,pos:vPos,shop:vShop,today:vToday,sales:vToday,items:vItems,cust:vCust,exp:vAcc,team:vAcc,acc:vAcc,more:vMore,bk:vMoreBackup,cash:vCash}[tab]();
+ var h={home:vHome,pos:vPos,shop:vShop,today:vToday,sales:vToday,items:vItems,cust:vCust,exp:vAcc,team:vAcc,acc:vAcc,more:vMore,bk:vMoreBackup,cash:vCash,assets:vAssets,pnl:vPnl,tb:vTb}[tab]();
  var b="";if(SAVEFAIL||LOADWARN==="storage")b='<div class="card" style="background:#fbe3e0;border:2px solid #c0392b;color:#8e1d12"><b>⚠️ الحفظ على التليفون لا يعمل.</b> أي عمليات جديدة لن تُحفظ. <button class="sm red" onclick="exportJSON(true)">حفظ نسخة احتياطية الآن</button></div>';
  else if(LOADWARN==="corrupt")b='<div class="card" style="background:#fdecc8;border:2px solid #c98a00;color:#6b4a00"><b>⚠️ بيانات قديمة تالفة لم تُقرأ.</b> نسخة منها محفوظة على التليفون. لو عندك نسخة احتياطية استرجعها من تبويب «نسخ احتياطي» ولا تضف بيانات جديدة قبلها.</div>';
  var a=document.getElementById("app");a.innerHTML=b+h;try{lowPushMaybe()}catch(e){}
@@ -1353,8 +1353,142 @@ function cbSetSave(){var d=document.getElementById("cb_d").value;if(!/^\d{4}-\d{
 function vMore(){var h='<div class="card"><h3>⋯ المزيد</h3><div class="s" style="margin-bottom:8px">كل حاجة مش موجودة في الشريط تحت.</div>';
  h+='<button class="btn green" onclick="go(\'cash\')">💰 الخزنة</button><div style="height:8px"></div>';
  h+='<button class="btn" style="background:#5b6b7d" onclick="go(\'acc\')">💸 حسابات (مصروفات · موظفين · موردين)</button><div style="height:8px"></div>';
+ h+='<button class="btn" style="background:#1d6b3a" onclick="go(\'assets\')">🏗️ الأصول الثابتة والإهلاك</button><div style="height:8px"></div>';
+ h+='<button class="btn" style="background:#2f506b" onclick="go(\'pnl\')">📈 أرباح وخسائر</button><div style="height:8px"></div>';
+ h+='<button class="btn" style="background:#4a5565" onclick="go(\'tb\')">⚖️ ميزان مراجعة مبسط</button><div style="height:8px"></div>';
  h+='<button class="btn green" onclick="go(\'bk\')">💾 نسخ احتياطي وتصدير</button>';
  return h+'</div>'}
+/* ---------- الأصول الثابتة والإهلاك ---------- */
+function assetMonthly(a){var c=+a.cost||0,life=+a.life||0;if(!(c>0)||!(life>0))return 0;return r2(c/(life*12))}
+function assetDaily(a){var c=+a.cost||0,life=+a.life||0;if(!(c>0)||!(life>0))return 0;return c/(life*365.25)}
+function assetAccRaw(a,ts){var c=+a.cost||0;if(!(c>0))return 0;var st=dateTs(a.date);var d=(ts-st)/86400000;if(!(d>0))return 0;return Math.min(c,assetDaily(a)*d)}
+function assetAccAt(a,ts){return r2(assetAccRaw(a,ts))}
+function assetNbv(a){return r2((+a.cost||0)-assetAccAt(a,Date.now()))}
+function assetDepBetween(a,fromTs,toTs){return r2(Math.max(0,assetAccRaw(a,toTs)-assetAccRaw(a,fromTs)))}
+function vAssets(){
+ var list=A("assets");var cost=0,acc=0,nbv=0,mon=0;
+ list.forEach(function(a){cost+=+a.cost||0;acc+=assetAccAt(a,Date.now());nbv+=assetNbv(a);mon+=assetMonthly(a)});
+ var h='<button class="btn green" style="margin-bottom:8px" onclick="editAsset()">➕ أصل جديد</button>';
+ h+='<div class="card"><h3>🏗️ الأصول الثابتة والإهلاك</h3><div class="s" style="margin-bottom:6px">إهلاك بالقسط الثابت: قيمة الأصل ÷ (سنوات العمر × 12) كل شهر، محسوب باليوم من تاريخ الشراء.</div>';
+ if(!list.length)h+='<div class="empty">مفيش أصول ثابتة لسه. ضيف أول أصل من الزرار اللي فوق.</div>';
+ else{
+  h+='<div class="stats" style="margin:8px 0"><div class="stat"><span>إجمالي التكلفة</span><b>'+money(cost)+'</b></div><div class="stat"><span>المستهلك حتى اليوم</span><b>'+money(acc)+'</b></div></div>';
+  h+='<div class="stats" style="margin:0"><div class="stat g"><span>القيمة الدفترية</span><b>'+money(nbv)+'</b></div><div class="stat"><span>إهلاك شهري</span><b>'+money(mon)+'</b></div></div>';
+ }
+ h+='</div>';
+ if(list.length){
+  h+='<div class="card"><h3>الأصول ('+list.length+')</h3>';
+  list.forEach(function(a){var ac=assetAccAt(a,Date.now()),nb=assetNbv(a),mo=assetMonthly(a);
+   h+='<div class="cart"><div class="row"><b style="flex:3">'+esc(a.name)+'</b><button class="sm" onclick="editAsset('+a.id+')">تعديل</button><button class="sm red" style="margin-right:6px" onclick="delAsset('+a.id+')">حذف</button></div>'+
+   '<div class="s">الشراء: '+esc(a.date)+' · العمر: '+fmt(a.life)+' سنة · التكلفة: '+money(a.cost)+'</div>'+
+   '<div class="s">إهلاك شهري <b>'+money(mo)+'</b> · المستهلك <b>'+money(ac)+'</b> · الصافي الدفتري <b>'+money(nb)+'</b></div>'+
+   (a.note?'<div class="s">'+esc(a.note)+'</div>':'')+'</div>'});
+  h+='</div>'}
+ h+='<button class="btn gray" onclick="go(\'more\')">رجوع</button>';
+ return h}
+function editAsset(aid){
+ var a=aid?A("assets").find(function(x){return x.id===aid}):{name:"",date:dayKey(Date.now()),cost:"",life:"",note:""};
+ if(!a)return;
+ openModal('<h3>'+(aid?"تعديل أصل":"أصل جديد")+'</h3><label>اسم الأصل</label><input id="as_name" value="'+esc(a.name)+'"><label>تاريخ الشراء</label><input id="as_date" type="date" value="'+esc(a.date||dayKey(Date.now()))+'"><div class="row"><div><label>التكلفة (ج.م)</label><input id="as_cost" inputmode="decimal" value="'+(a.cost||"")+'"></div><div><label>العمر (سنين)</label><input id="as_life" inputmode="decimal" value="'+(a.life||"")+'"></div></div><div class="s" id="as_prev" style="margin:-2px 0 8px"></div><label>ملاحظات (اختياري)</label><input id="as_note" value="'+esc(a.note||"")+'"><button class="btn green" onclick="saveAsset('+(aid||0)+')">حفظ</button><div style="height:8px"></div>'+(aid?'<button class="btn red" onclick="delAsset('+aid+')">حذف الأصل</button><div style="height:8px"></div>':'')+'<button class="btn gray" onclick="closeModal();go(\'assets\')">إلغاء</button>');
+ setTimeout(assetPrev,0)}
+function assetPrev(){var el=document.getElementById("as_prev");if(!el)return;
+ var c=num((document.getElementById("as_cost")||{}).value),l=num((document.getElementById("as_life")||{}).value);
+ if(!(c>0)||!(l>0)){el.textContent="اكتب التكلفة والعمر علشان يتحسب الإهلاك";return}
+ el.innerHTML='إهلاك شهري: <b>'+money(r2(c/(l*12)))+'</b> · سنوي: <b>'+money(r2(c/l))+'</b>'}
+function saveAsset(aid){var n=document.getElementById("as_name").value.trim();if(!n){toast("اكتب اسم الأصل");return}
+ var c=r2(num(document.getElementById("as_cost").value)),l=num(document.getElementById("as_life").value),d=document.getElementById("as_date").value||dayKey(Date.now());
+ if(!(c>0)){toast("اكتب تكلفة صحيحة");return}
+ if(!(l>0)){toast("اكتب العمر بالسنين");return}
+ var note=document.getElementById("as_note").value.trim();
+ var o={name:n,date:d,cost:c,life:l,note:note};
+ if(!commit(function(){ens();if(!S.assets)S.assets=[];if(aid){var a=A("assets").find(function(x){return x.id===aid});if(a)Object.assign(a,o)}else{o.id=id();S.assets.push(o)}}))return;
+ closeModal();go("assets");toast("تم الحفظ")}
+function delAsset(aid){if(!confirm("حذف الأصل؟ الإهلاك بتاعه هيختفي من التقارير."))return;
+ if(!commit(function(){ens();S.assets=(S.assets||[]).filter(function(x){return x.id!==aid})}))return;
+ closeModal();go("assets");toast("اتحذف")}
+/* ---------- تقرير أرباح وخسائر ---------- */
+var pnlMode="month",pnlFrom="",pnlTo="";
+function pnlRange(){var now=new Date(),d=dayKey(now.getTime()),from=d,to=d;
+ if(pnlMode==="last"){var f=new Date(now.getFullYear(),now.getMonth()-1,1),l=new Date(now.getFullYear(),now.getMonth(),0);from=dayKey(f.getTime());to=dayKey(l.getTime())}
+ else if(pnlMode==="year"){from=d.slice(0,4)+"-01-01";to=d}
+ else if(pnlMode==="custom"){from=pnlFrom||d;to=pnlTo||d;if(from>to){var t=from;from=to;to=t}}
+ else{from=d.slice(0,7)+"-01";to=d}
+ return{from:from,to:to}}
+function inDayRange(ts,from,to){var k=dayKey(ts);return k>=from&&k<=to}
+function pnlCalc(from,to){
+ var rev=0,cogs=0,estCogs=0,estN=0,salesN=0;
+ S.sales.forEach(function(s){if(!inDayRange(s.ts,from,to))return;salesN++;
+  (s.lines||[]).forEach(function(l){var t=lt(l);rev+=t;
+   if(l.buy==null){var it=item(l.iid);estCogs+=(it?(+it.buy||0):0)*(+l.qty||0);estN++}
+   else cogs+=(+l.buy||0)*(+l.qty||0)})});
+ var expOther=0,expSal=0,expStock=0;
+ A("expenses").forEach(function(x){if(!inDayRange(x.ts,from,to))return;var amt=+x.amount||0;
+  if(x.cat==="بضاعة"){expStock+=amt;return}
+  if(x.cat==="رواتب"){expSal+=amt;return}
+  expOther+=amt});
+ var dep=0;A("assets").forEach(function(a){dep+=assetDepBetween(a,dateTs(from)-43200000,dateTs(to)+43200000)});
+ var gross=r2(rev-cogs-estCogs);
+ var net=r2(gross-expOther-expSal-dep);
+ return{rev:r2(rev),cogs:r2(cogs),estCogs:r2(estCogs),estN:estN,salesN:salesN,expOther:r2(expOther),expSal:r2(expSal),expStock:r2(expStock),dep:r2(dep),gross:gross,net:net}}
+function pnlSet(m){pnlMode=m;if(m==="custom"&&!pnlFrom){pnlFrom=pnlRange().from;pnlTo=dayKey(Date.now())}render()}
+function pnlRow(label,val,note,strong){return '<div class="item" style="padding:8px 4px;align-items:flex-start"><div style="flex:1"><div class="n"'+(strong?' style="font-size:17px"':'')+'>'+label+'</div>'+(note?'<div class="s">'+note+'</div>':'')+'</div><b dir="ltr" style="white-space:nowrap;font-size:'+(strong?'19px':'16px')+';color:'+(val<0?'#c0392b':(strong?'#1d6b3a':'#2f506b'))+'">'+money(val)+'</b></div>'}
+function vPnl(){
+ var r=pnlRange(),c=pnlCalc(r.from,r.to);
+ var h='<div class="card"><h3>📈 تقرير أرباح وخسائر</h3>';
+ h+='<div class="chips" style="margin-bottom:8px">'+
+  '<button class="'+(pnlMode==="month"?"on":"")+'" onclick="pnlSet(\'month\')">هذا الشهر</button>'+
+  '<button class="'+(pnlMode==="last"?"on":"")+'" onclick="pnlSet(\'last\')">الشهر الماضي</button>'+
+  '<button class="'+(pnlMode==="year"?"on":"")+'" onclick="pnlSet(\'year\')">هذه السنة</button>'+
+  '<button class="'+(pnlMode==="custom"?"on":"")+'" onclick="pnlSet(\'custom\')">فترة مخصصة</button></div>';
+ if(pnlMode==="custom")h+='<div class="row" style="margin-bottom:8px"><div style="min-width:0"><label>من</label><input id="pnl_f" type="date" style="width:100%;min-width:0" value="'+esc(r.from)+'" onchange="pnlFrom=this.value;render()"></div><div style="min-width:0"><label>إلى</label><input id="pnl_t" type="date" style="width:100%;min-width:0" value="'+esc(r.to)+'" onchange="pnlTo=this.value;render()"></div></div>';
+ h+='<div class="s" style="margin-bottom:4px">الفترة: من '+esc(r.from)+' إلى '+esc(r.to)+'</div>';
+ h+=pnlRow("الإيرادات (مبيعات الفترة)",c.rev,c.salesN+" فاتورة بيع في الفترة");
+ h+=pnlRow("تكلفة المبيعات",c.cogs,"بسعر الشراء المسجل في كل سطر وقت البيع");
+ if(c.estN)h+=pnlRow("تكلفة تقديرية لسطور قديمة",c.estCogs,c.estN+" سطر من غير سعر شراء محفوظ — اتحسبت بسعر الشراء الحالي (تقديري)");
+ h+=pnlRow("إجمالي الربح",c.gross,"",true);
+ h+=pnlRow("المصروفات",c.expOther,"من شاشة الحسابات، من غير الرواتب ومن غير مشتريات بضاعة");
+ h+=pnlRow("رواتب وسلف",c.expSal,"من الحسابات · الموظفين (راتب وسلفة بيتسجلوا مصروف)");
+ h+=pnlRow("إهلاك الفترة",c.dep,"من شاشة الأصول الثابتة، بالقسط الثابت");
+ h+=pnlRow("صافي الربح",c.net,"",true);
+ h+='</div>';
+ h+='<div class="card"><h3>الأرقام دي جاية من فين</h3><div class="s">'+
+  'الإيرادات وتكلفة المبيعات: من فواتير البيع في شاشة «المبيعات» — كل سطر فيه سعر الشراء اللي كان وقت البيع.<br>'+
+  'المصروفات والرواتب: من «الحسابات» — مصروفات فترة، وكل مصروف مرتبط بموظف بيتحسب هنا كراتب أو سلفة.<br>'+
+  'مشتريات بضاعة: مصروفات بند «بضاعة» مش بتتحسب هنا لأن تكلفتها داخلة أصلاً في تكلفة المبيعات.<br>'+
+  'الإهلاك: من «الأصول الثابتة» — قيمة الأصل ÷ سنوات العمر، باليوم.</div></div>';
+ h+='<button class="btn gray" onclick="go(\'more\')">رجوع</button>';
+ return h}
+/* ---------- ميزان مراجعة مبسط ---------- */
+function tbCalc(){
+ var cash=cbBal();
+ var inv=0;S.items.forEach(function(i){inv+=(+i.qty||0)*(+i.buy||0)});
+ var recv=0,prep=0,recvN=0;S.customers.forEach(function(c){var o=owed(c.id);if(o>0){recv+=o;recvN++}else if(o<0)prep+=-o});
+ var pay=0,payN=0;A("suppliers").forEach(function(s){var b=supBal(s.id);if(b>0){pay+=b;payN++}});
+ var nbv=0,costA=0;A("assets").forEach(function(a){costA+=+a.cost||0;nbv+=assetNbv(a)});
+ var r=pnlRange(),pl=pnlCalc(r.from,r.to);
+ var assets=r2((cash||0)+inv+recv+nbv),liab=r2(pay+prep),net=r2(assets-liab);
+ return{cash:cash,inv:r2(inv),recv:r2(recv),recvN:recvN,prep:r2(prep),pay:r2(pay),payN:payN,nbv:r2(nbv),costA:r2(costA),assets:assets,liab:liab,net:net,pl:pl,from:r.from,to:r.to}}
+function tbRow(label,val,note){return '<div class="item" style="padding:8px 4px;align-items:flex-start"><div style="flex:1"><div class="n">'+label+'</div><div class="s">'+note+'</div></div><b dir="ltr" style="white-space:nowrap;color:'+(val<0?'#c0392b':'#2f506b')+'">'+money(val)+'</b></div>'}
+function vTb(){
+ var t=tbCalc();
+ var h='<div class="card"><h3>⚖️ ميزان مراجعة مبسط</h3><div class="s" style="margin-bottom:8px">ده ميزان مبسط مش قيد مزدوج: كل رقم جاي من شاشة موجودة في البرنامج، ومكتوب تحت كل سطر مصدره. الفترة: من '+esc(t.from)+' إلى '+esc(t.to)+'.</div>';
+ h+='<div class="s" style="margin:6px 0 2px;font-weight:700">الأصول</div>';
+ h+=tbRow("💰 الخزنة",t.cash||0,t.cash===null?"الخزنة لسه ما اتظبطتش — الرقم صفر لحد ما تبدأها من «الخزنة»":"من شاشة «الخزنة»: رصيد البداية + كل الحركات");
+ h+=tbRow("📦 المخزون بسعر الشراء",t.inv,"من «المخزن»: كمية كل صنف × سعر الشراء ("+S.items.length+" صنف)");
+ h+=tbRow("👥 فلوس عند العملاء (مدين)",t.recv,"من «العملاء»: مجموع اللي عليهم ("+t.recvN+" عميل)");
+ h+=tbRow("🏗️ الأصول الثابتة بالصافي الدفتري",t.nbv,"من «الأصول الثابتة»: تكلفة "+money(t.costA)+" ناقص الإهلاك");
+ h+='<div class="total" style="font-size:19px">إجمالي الأصول: <span dir="ltr">'+money(t.assets)+'</span></div>';
+ h+='<div class="s" style="margin:10px 0 2px;font-weight:700">الالتزامات</div>';
+ h+=tbRow("🏭 مستحقات الموردين (دائن)",t.pay,"من «الحسابات · الموردين»: فواتير الشراء ناقص المدفوع ("+t.payN+" مورد)");
+ if(t.prep>0)h+=tbRow("💵 مدفوع مقدماً لعملاء",t.prep,"عملاء رصيدهم معاك بالسالب (دفعوا أكتر من اللي عليهم)");
+ h+='<div class="total" style="font-size:19px">إجمالي الالتزامات: <span dir="ltr">'+money(t.liab)+'</span></div>';
+ h+='<div class="total" style="font-size:22px;color:'+(t.net<0?"#c0392b":"#1d6b3a")+'">صافي المركز: <span dir="ltr">'+money(t.net)+'</span></div>';
+ h+='<div class="s" style="margin-bottom:4px">صافي المركز = إجمالي الأصول − إجمالي الالتزامات.</div>';
+ h+=tbRow("📈 أرباح الفترة (للمراجعة)",t.pl.net,"من تقرير «أرباح وخسائر» لنفس الفترة — ظاهرة أصلاً جوه الخزنة والمخزون وفلوس العملاء، فمش بتتضاف تاني على صافي المركز");
+ h+='</div>';
+ h+='<button class="btn" style="background:#3c627f" onclick="go(\'pnl\')">افتح تقرير الأرباح والخسائر</button><div style="height:8px"></div><button class="btn gray" onclick="go(\'more\')">رجوع</button>';
+ return h}
+
 function vMoreBackup(){
  var hb='<button class="btn gray" onclick="go(\'more\')">رجوع</button><div style="height:8px"></div>';
  var lb=S.lastBackup?timeStr(S.lastBackup):"لم يتم أبدا";var old=!S.lastBackup||(Date.now()-S.lastBackup>7*864e5);
