@@ -87,12 +87,12 @@ th{background:#eef2f5;padding:8px 6px;border-bottom:1px solid #cfd8e0}
 </style>
 </head>
 <body>
-<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v59</small></header>
+<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v60</small></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
 "use strict";
-var APPVER="v59";
+var APPVER="v60";
 var KEY="cashier_v1";var LOADWARN="";
 var S=load();
 var tab="home";
@@ -1463,11 +1463,11 @@ function tbCalc(){
  var cash=cbBal();
  var inv=0;S.items.forEach(function(i){inv+=(+i.qty||0)*(+i.buy||0)});
  var recv=0,prep=0,recvN=0;S.customers.forEach(function(c){var o=owed(c.id);if(o>0){recv+=o;recvN++}else if(o<0)prep+=-o});
- var pay=0,payN=0;A("suppliers").forEach(function(s){var b=supBal(s.id);if(b>0){pay+=b;payN++}});
+ var pay=0,payN=0,supCr=0,supCrN=0;A("suppliers").forEach(function(s){var b=supBal(s.id);if(b>0){pay+=b;payN++}else if(b<0){supCr+=(-b);supCrN++}});
  var nbv=0,costA=0;A("assets").forEach(function(a){costA+=+a.cost||0;nbv+=assetNbv(a)});
  var r=pnlRange(),pl=pnlCalc(r.from,r.to);
- var assets=r2((cash||0)+inv+recv+nbv),liab=r2(pay+prep),net=r2(assets-liab);
- return{cash:cash,inv:r2(inv),recv:r2(recv),recvN:recvN,prep:r2(prep),pay:r2(pay),payN:payN,nbv:r2(nbv),costA:r2(costA),assets:assets,liab:liab,net:net,pl:pl,from:r.from,to:r.to}}
+ var assets=r2((cash||0)+inv+recv+supCr+nbv),liab=r2(pay+prep),net=r2(assets-liab);
+ return{cash:cash,inv:r2(inv),recv:r2(recv),recvN:recvN,prep:r2(prep),pay:r2(pay),payN:payN,supCr:r2(supCr),supCrN:supCrN,nbv:r2(nbv),costA:r2(costA),assets:assets,liab:liab,net:net,pl:pl,from:r.from,to:r.to}}
 function tbRow(label,val,note){return '<div class="item" style="padding:8px 4px;align-items:flex-start"><div style="flex:1"><div class="n">'+label+'</div><div class="s">'+note+'</div></div><b dir="ltr" style="white-space:nowrap;color:'+(val<0?'#c0392b':'#2f506b')+'">'+money(val)+'</b></div>'}
 function vTb(){
  var t=tbCalc();
@@ -1476,10 +1476,11 @@ function vTb(){
  h+=tbRow("💰 الخزنة",t.cash||0,t.cash===null?"الخزنة لسه ما اتظبطتش — الرقم صفر لحد ما تبدأها من «الخزنة»":"من شاشة «الخزنة»: رصيد البداية + كل الحركات");
  h+=tbRow("📦 المخزون بسعر الشراء",t.inv,"من «المخزن»: كمية كل صنف × سعر الشراء ("+S.items.length+" صنف)");
  h+=tbRow("👥 فلوس عند العملاء (مدين)",t.recv,"من «العملاء»: مجموع اللي عليهم ("+t.recvN+" عميل)");
+ h+=tbRow("🏭 رصيد ليك عند الموردين (مدين)",t.supCr,"من «الحسابات · الموردين»: مرتجعات خلت الرصيد ليك عندهم ("+t.supCrN+" مورد) — مش كاش في الخزنة");
  h+=tbRow("🏗️ الأصول الثابتة بالصافي الدفتري",t.nbv,"من «الأصول الثابتة»: تكلفة "+money(t.costA)+" ناقص الإهلاك");
  h+='<div class="total" style="font-size:19px">إجمالي الأصول: <span dir="ltr">'+money(t.assets)+'</span></div>';
  h+='<div class="s" style="margin:10px 0 2px;font-weight:700">الالتزامات</div>';
- h+=tbRow("🏭 مستحقات الموردين (دائن)",t.pay,"من «الحسابات · الموردين»: فواتير الشراء ناقص المدفوع ("+t.payN+" مورد)");
+ h+=tbRow("🏭 مستحقات الموردين (دائن)",t.pay,"من «الحسابات · الموردين»: فواتير الشراء ناقص المدفوع والمرتجعات ("+t.payN+" مورد)");
  if(t.prep>0)h+=tbRow("💵 مدفوع مقدماً لعملاء",t.prep,"عملاء رصيدهم معاك بالسالب (دفعوا أكتر من اللي عليهم)");
  h+='<div class="total" style="font-size:19px">إجمالي الالتزامات: <span dir="ltr">'+money(t.liab)+'</span></div>';
  h+='<div class="total" style="font-size:22px;color:'+(t.net<0?"#c0392b":"#1d6b3a")+'">صافي المركز: <span dir="ltr">'+money(t.net)+'</span></div>';
