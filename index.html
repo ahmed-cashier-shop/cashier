@@ -87,12 +87,12 @@ th{background:#eef2f5;padding:8px 6px;border-bottom:1px solid #cfd8e0}
 </style>
 </head>
 <body>
-<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v58</small></header>
+<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v59</small></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
 "use strict";
-var APPVER="v58";
+var APPVER="v59";
 var KEY="cashier_v1";var LOADWARN="";
 var S=load();
 var tab="home";
@@ -1489,6 +1489,137 @@ function vTb(){
  h+='<button class="btn" style="background:#3c627f" onclick="go(\'pnl\')">افتح تقرير الأرباح والخسائر</button><div style="height:8px"></div><button class="btn gray" onclick="go(\'more\')">رجوع</button>';
  return h}
 
+/* ---------- مرتجع للمورد (v59) ---------- */
+var SUPR=null;
+function SUPRS(){return S.supRets||[]}
+function suprAmt(l){return r2((+l.qty||0)*(+l.cost||0))}
+function suprTotal(){return r2((SUPR&&SUPR.lines?SUPR.lines:[]).reduce(function(a,l){return a+suprAmt(l)},0))}
+function suprStock(iid){var it=item(iid);return it?r2(+it.qty||0):0}
+function suprBalTxt(b){return b>0?("عليك "+money(b)):(b<0?("ليك عنده "+money(-b)):"الحساب صفر")}
+function suprStart(sid){SUPR={step:sid?"lines":"pick",sid:sid||0,date:dayKey(Date.now()),search:"",lines:[],note:""};suprRender()}
+function suprSetSup(sid){if(!SUPR)return;SUPR.sid=+sid;SUPR.step="lines";suprRender()}
+function suprSetDate(v){if(!SUPR)return;SUPR.date=v||dayKey(Date.now());suprRender()}
+function suprSetNote(v){if(SUPR)SUPR.note=v}
+function suprSearch(v){if(!SUPR)return;SUPR.search=v;suprRender();var e=document.getElementById("sr_search");if(e){e.focus();try{e.setSelectionRange(e.value.length,e.value.length)}catch(x){}}}
+function suprAdd(iid){if(!SUPR)return;var it=item(iid);if(!it)return;
+ var l=SUPR.lines.find(function(x){return x.iid===iid});
+ if(l)l.qty=r2((+l.qty||0)+1);else SUPR.lines.push({iid:iid,name:it.name,qty:1,cost:r2(+it.buy||0)});
+ SUPR.search="";suprRender()}
+function suprRm(ix){if(!SUPR)return;SUPR.lines.splice(ix,1);suprRender()}
+function suprQty(ix,d){if(!SUPR)return;var l=SUPR.lines[ix];if(!l)return;l.qty=r2(Math.max(0,(+l.qty||0)+d));if(l.qty<=0)SUPR.lines.splice(ix,1);suprRender()}
+function suprSetQ(ix,v){if(!SUPR)return;var l=SUPR.lines[ix];if(!l)return;var q=r2(Math.max(0,num(v)));if(q<=0)SUPR.lines.splice(ix,1);else l.qty=q;suprRender()}
+function suprSetCost(ix,v){if(!SUPR)return;var l=SUPR.lines[ix];if(!l)return;l.cost=r2(Math.max(0,num(v)));suprRender()}
+function suprCheck(){
+ if(!SUPR)return "مفيش مرتجع مفتوح";
+ if(!SUPR.sid||!sup(SUPR.sid))return "اختار المورد الأول";
+ var ls=SUPR.lines.filter(function(l){return +l.qty>0});
+ if(!ls.length)return "ضيف صنف واحد على الأقل";
+ for(var i=0;i<ls.length;i++){
+  var st=suprStock(ls[i].iid);
+  if(+ls[i].qty>st)return "«"+ls[i].name+"»: المخزن فيه "+fmt(st)+" بس - مش ينفع ترجّع "+fmt(ls[i].qty);
+  if(!(suprAmt(ls[i])>0))return "«"+ls[i].name+"»: اكتب سعر الشراء للوحدة";
+ }
+ if(suprTotal()<=0)return "إجمالي المرتجع صفر";
+ return ""}
+function suprReview(){var e=suprCheck();if(e){toast(e);return}SUPR.step="review";suprRender()}
+function suprBack(){if(!SUPR)return;SUPR.step="lines";suprRender()}
+function suprApply(){
+ var e=suprCheck();if(e){toast(e);return}
+ var ls=SUPR.lines.filter(function(l){return +l.qty>0});
+ var tot=suprTotal(),balB=supBal(SUPR.sid),balA=r2(balB-tot);
+ var applied=r2(Math.min(tot,Math.max(0,balB))),credit=r2(tot-applied);
+ var s=sup(SUPR.sid);
+ var rec={id:0,ts:dateTs(SUPR.date),date:SUPR.date,sid:SUPR.sid,supName:s?s.name:"",
+  note:(SUPR.note||"").trim(),total:tot,balBefore:balB,balAfter:balA,applied:applied,credit:credit,
+  lines:ls.map(function(l){return{iid:l.iid,name:l.name,qty:l.qty,cost:l.cost}})};
+ if(!commit(function(){
+  if(!S.supRets)S.supRets=[];
+  rec.id=id();S.supRets.push(rec);
+  rec.lines.forEach(function(l){var it=item(l.iid);if(it)it.qty=r2((+it.qty||0)-l.qty)});
+  S.supTx.push({id:id(),sid:rec.sid,type:"ret",ts:rec.ts,amount:tot,note:"مرتجع للمورد · "+rec.lines.length+" صنف",supRetId:rec.id});
+ }))return;
+ var rid=rec.id;SUPR={step:"done",rid:rid};render();suprRender();toast("اتسجل مرتجع "+fmt(tot)+" ج.م")}
+function suprRender(){if(!SUPR)return;
+ var h="";
+ if(SUPR.step==="pick"){
+  h+='<h3>↩️ مرتجع للمورد</h3><div class="s" style="margin-bottom:8px">المرتجع بيقلل مخزون الصنف من المخزن الأساسي، وبيقلل اللي عليك للمورد. مش بيروح مخزن المرتجعات.</div>';
+  var sups=A("suppliers");
+  if(!sups.length){h+='<div class="empty">لسه مفيش موردين. ضيف المورد الأول.</div><div style="height:8px"></div><button class="btn green" onclick="closeModal();editSup(0)">➕ مورد جديد</button>'}
+  else{
+   sups.forEach(function(s){var b=supBal(s.id);
+    h+='<div class="item tap" onclick="suprSetSup('+s.id+')"><div><div class="n">'+esc(s.name)+'</div><div class="s">'+suprBalTxt(b)+'</div></div><b>›</b></div>'});
+   h+='<div class="s" style="margin-top:6px">اختار المورد اللي هترجّع له.</div>';
+  }
+  h+='<div style="height:8px"></div><button class="btn gray" onclick="SUPR=null;closeModal()">إلغاء</button>';
+ }else if(SUPR.step==="lines"){
+  var s1=sup(SUPR.sid);
+  h+='<h3>↩️ مرتجع للمورد</h3><div class="item"><span>المورد</span><b>'+esc(s1?s1.name:"—")+'</b></div>';
+  h+='<label>التاريخ</label><input type="date" value="'+esc(SUPR.date)+'" onchange="suprSetDate(this.value)">';
+  if(!SUPR.lines.length)h+='<div class="empty">ضيف الأصناف من تحت</div>';
+  SUPR.lines.forEach(function(l,ix){
+   var st=suprStock(l.iid),over=(+l.qty>st);
+   h+='<div class="cart"><div class="row"><b style="flex:3">'+esc(l.name)+'</b><button class="sm red" style="flex:0 0 auto" onclick="suprRm('+ix+')">حذف</button></div>';
+   h+='<div class="s">المخزن: '+fmt(st)+' · سعر الشراء الحالي: '+fmt((item(l.iid)?+item(l.iid).buy:0)||0)+'</div>';
+   h+='<div class="row" style="margin-top:6px"><div class="qty"><button onclick="suprQty('+ix+',-1)">−</button><input inputmode="decimal" value="'+(l.qty||"")+'" onchange="suprSetQ('+ix+',this.value)"><button onclick="suprQty('+ix+',1)">+</button></div><div><label>سعر الشراء</label><input inputmode="decimal" value="'+l.cost+'" onchange="suprSetCost('+ix+',this.value)" style="margin:0"></div><div style="text-align:left"><b>'+fmt(suprAmt(l))+'</b></div></div>';
+   if(over)h+='<div class="s" style="color:#c0392b;font-weight:700">⚠️ المخزن فيه '+fmt(st)+' بس - قلل الكمية</div>';
+   h+='</div>';
+  });
+  h+='<input id="sr_search" placeholder="🔍 اسم الصنف أو الكود/الباركود" value="'+esc(SUPR.search||"")+'" oninput="suprSearch(this.value)">';
+  var qn=nzc(SUPR.search||"");
+  var lst=S.items.filter(function(i){return itemMatchQ(i,qn)}).sort(function(a,b){return (itemRank(b,qn)-itemRank(a,qn))||String(a.name).localeCompare(String(b.name))}).slice(0,20);
+  lst.forEach(function(i){h+='<div class="item tap" onclick="suprAdd('+i.id+')"><div><div class="n">'+esc(i.name)+'</div><div class="s">المخزن: '+fmt(+i.qty||0)+' · شراء '+fmt(+i.buy||0)+'</div></div><b>+</b></div>'});
+  if(!lst.length)h+='<div class="empty">مفيش صنف بالاسم ده</div>';
+  h+='<label>ملاحظة (اختياري)</label><input id="sr_note" value="'+esc(SUPR.note||"")+'" onchange="suprSetNote(this.value)">';
+  h+='<div class="total">إجمالي المرتجع: '+money(suprTotal())+'</div>';
+  h+='<button class="btn green" onclick="suprReview()">➡️ مراجعة المرتجع</button><div style="height:8px"></div><button class="btn gray" onclick="SUPR=null;closeModal()">إلغاء</button>';
+ }else if(SUPR.step==="review"){
+  var s2=sup(SUPR.sid),tot=suprTotal(),balB=supBal(SUPR.sid),balA=r2(balB-tot);
+  var ls=SUPR.lines.filter(function(l){return +l.qty>0});
+  h+='<h3>🔎 مراجعة المرتجع</h3><div class="s" style="margin-bottom:8px">راجع كل حاجة. لحد ما تضغط «تطبيق» مفيش حاجة بتتغير.</div>';
+  h+='<div class="item"><span>المورد</span><b>'+esc(s2?s2.name:"—")+'</b></div><div class="item"><span>التاريخ</span><b>'+esc(SUPR.date)+'</b></div>';
+  ls.forEach(function(l){var st=suprStock(l.iid);
+   h+='<div class="item"><div><div class="n">'+esc(l.name)+' × '+fmt(l.qty)+'</div><div class="s">المخزن: '+fmt(st)+' → '+fmt(r2(st-l.qty))+' · شراء '+fmt(l.cost)+' للوحدة</div></div><b>'+fmt(suprAmt(l))+'</b></div>'});
+  h+='<div class="total">إجمالي المرتجع: '+money(tot)+'</div>';
+  h+='<div class="card" style="background:#eef3f8;border:1px solid #c9d6e2"><h3>حساب المورد</h3>';
+  h+='<div class="item"><span>الرصيد دلوقتي</span><b>'+suprBalTxt(balB)+'</b></div>';
+  h+='<div class="item"><span>الرصيد بعد المرتجع</span><b style="'+(balA<0?'color:#1d6b3a':'')+'">'+suprBalTxt(balA)+'</b></div>';
+  h+='<div class="s">المرتجع بيسدد اللي عليك الأول، وأي زيادة بتتحول رصيد ليك عنده.</div></div>';
+  if(SUPR.note)h+='<div class="item"><span>ملاحظة</span><span>'+esc(SUPR.note)+'</span></div>';
+  h+='<button class="btn green" onclick="suprApply()">✅ تطبيق المرتجع ('+fmt(tot)+' ج.م)</button><div style="height:8px"></div><button class="btn gray" onclick="suprBack()">رجوع للتعديل</button>';
+ }else if(SUPR.step==="done"){
+  var r=SUPRS().find(function(x){return x.id===SUPR.rid});
+  if(!r){SUPR=null;closeModal();return}
+  h+='<h3>✅ اتسجل المرتجع</h3><div class="s" style="margin-bottom:6px">المخزن قل والرصيد اتظبط. تقدر تفتح المرتجع تاني من «مرتجعات الموردين».</div>';
+  h+='<div class="item"><span>المورد</span><b>'+esc(r.supName||"—")+'</b></div><div class="item"><span>التاريخ</span><b>'+esc(r.date)+'</b></div>';
+  r.lines.forEach(function(l){h+='<div class="item"><div><div class="n">'+esc(l.name)+' × '+fmt(l.qty)+'</div><div class="s">المخزن نقص '+fmt(l.qty)+'</div></div><b>'+fmt(r2(l.qty*l.cost))+'</b></div>'});
+  h+='<div class="total">إجمالي المرتجع: '+money(r.total)+'</div>';
+  h+='<div class="card" style="background:#eef3f8;border:1px solid #c9d6e2"><div class="item"><span>خصم من حساب المورد</span><b>'+money(r.applied)+'</b></div>'+(r.credit>0?'<div class="item"><span style="color:#1d6b3a;font-weight:700">رصيد ليك عنده</span><b style="color:#1d6b3a">'+money(r.credit)+'</b></div>':'')+'<div class="item"><span>الرصيد بعد المرتجع</span><b>'+suprBalTxt(r.balAfter)+'</b></div></div>';
+  h+='<button class="btn green" onclick="suprDetail('+r.id+')">📄 عرض المرتجع</button><div style="height:8px"></div><button class="btn gray" onclick="SUPR=null;closeModal();render()">تم</button>';
+ }
+ openModal(h)}
+function suprDetail(rid){var r=SUPRS().find(function(x){return x.id===rid});if(!r)return;
+ var h='<h3>↩️ مرتجع للمورد · '+esc(r.date)+'</h3><div class="s" style="margin-bottom:6px">'+esc(r.supName||"مورد")+(r.note?' · '+esc(r.note):'')+'</div>';
+ r.lines.forEach(function(l){h+='<div class="item"><div><div class="n">'+esc(l.name)+' × '+fmt(l.qty)+'</div><div class="s">سعر الشراء '+fmt(l.cost)+' للوحدة</div></div><b>'+fmt(r2(l.qty*l.cost))+'</b></div>'});
+ h+='<div class="total">إجمالي المرتجع: '+money(r.total)+'</div>';
+ h+='<div class="item"><span>خصم من حساب المورد</span><b>'+money(r.applied)+'</b></div>';
+ if(r.credit>0)h+='<div class="item"><span style="color:#1d6b3a;font-weight:700">رصيد ليك عنده</span><b style="color:#1d6b3a">'+money(r.credit)+'</b></div>';
+ h+='<div class="item"><span>الرصيد بعد المرتجع</span><b>'+suprBalTxt(r.balAfter)+'</b></div>';
+ h+='<div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إغلاق</button><div style="height:8px"></div><button class="btn red" onclick="delSupr('+r.id+')">حذف المرتجع (يرجع المخزون والحساب زي ما كانوا)</button>';
+ openModal(h)}
+function delSupr(rid){var r=SUPRS().find(function(x){return x.id===rid});if(!r)return;
+ if(!confirm("حذف المرتجع؟\nالمخزون هيزيد تاني بالكميات اللي رجعت، وحساب المورد هيرجع "+fmt(r.total)+" ج.م زي الأول."))return;
+ if(!commit(function(){
+  r.lines.forEach(function(l){var it=item(l.iid);if(it)it.qty=r2((+it.qty||0)+l.qty)});
+  S.supTx=(S.supTx||[]).filter(function(x){return x.supRetId!==rid});
+  S.supRets=SUPRS().filter(function(x){return x.id!==rid});
+ }))return;
+ closeModal();render();toast("اتحذف المرتجع")}
+function suprListHtml(){var rs=SUPRS().slice().sort(function(a,b){return b.ts-a.ts});
+ var h='<div class="card"><h3>↩️ مرتجعات الموردين</h3>';
+ if(!rs.length)h+='<div class="empty">لسه مفيش مرتجعات للموردين</div>';
+ rs.slice(0,50).forEach(function(r){h+='<div class="item tap" onclick="suprDetail('+r.id+')"><div><div class="n">'+esc(r.supName||"مورد")+'</div><div class="s">'+esc(r.date)+' · '+r.lines.length+' صنف'+(r.credit>0?' · ليك '+fmt(r.credit):'')+'</div></div><b>'+fmt(r.total)+'</b></div>'});
+ return h+'</div>'}
+
 function vMoreBackup(){
  var hb='<button class="btn gray" onclick="go(\'more\')">رجوع</button><div style="height:8px"></div>';
  var lb=S.lastBackup?timeStr(S.lastBackup):"لم يتم أبدا";var old=!S.lastBackup||(Date.now()-S.lastBackup>7*864e5);
@@ -2017,10 +2148,10 @@ function vTeam(){
   if(!A("employees").length)h+='<div class="empty">لسه مفيش موظفين</div>';
   A("employees").forEach(function(e){var b=empBal(e.id);h+='<div class="item tap" onclick="empDetail('+e.id+')"><div><div class="n">'+esc(e.name)+'</div><div class="s">'+(e.type==="daily"?"يومية ":"شهري ")+fmt(e.salary)+(e.phone?' · '+esc(e.phone):'')+'</div></div><b class="'+(b>0?"low":"")+'">'+(b>0?"له "+fmt(b):b<0?"عليه "+fmt(-b):"0")+'</b></div>'});
   return h+'</div>'}
- h+='<button class="btn" onclick="invPick()">📥 استلام فاتورة مورد (ملف)</button><div style="height:8px"></div><input type="file" id="invf" accept="*/*,.json,.txt,application/json,text/plain" style="display:none" onchange="invLoad(this)"><button class="btn" onclick="invPaste()">📋 لصق كود فاتورة مورد</button><div style="height:8px"></div><button class="btn green" onclick="editSup(0)">➕ مورد جديد</button><div style="height:10px"></div><div class="card"><h3>الموردين</h3>';
+ h+='<button class="btn" onclick="invPick()">📥 استلام فاتورة مورد (ملف)</button><div style="height:8px"></div><input type="file" id="invf" accept="*/*,.json,.txt,application/json,text/plain" style="display:none" onchange="invLoad(this)"><button class="btn" onclick="invPaste()">📋 لصق كود فاتورة مورد</button><div style="height:8px"></div><button class="btn green" onclick="editSup(0)">➕ مورد جديد</button><div style="height:8px"></div><button class="btn" onclick="suprStart(0)">↩️ مرتجع للمورد</button><div style="height:10px"></div><div class="card"><h3>الموردين</h3>';
  if(!A("suppliers").length)h+='<div class="empty">لسه مفيش موردين</div>';
  A("suppliers").forEach(function(s){var b=supBal(s.id);h+='<div class="item tap" onclick="supDetail('+s.id+')"><div><div class="n">'+esc(s.name)+'</div><div class="s">'+esc(s.items||"")+(s.phone?' · '+esc(s.phone):'')+'</div></div><b class="'+(b>0?"low":"")+'">'+(b>0?"عليك "+fmt(b):b<0?"ليك "+fmt(-b):"0")+'</b></div>'});
- h+='</div><div class="card"><h3>📄 فواتير الموردين</h3>'+(A("invs").length?invListHtml(A("invs").slice().sort(function(a,b){return b.ts-a.ts}).slice(0,50),true):'<div class="empty">لسه مفيش فواتير مسجلة</div>')+'</div>';
+ h+='</div><div class="card"><h3>📄 فواتير الموردين</h3>'+(A("invs").length?invListHtml(A("invs").slice().sort(function(a,b){return b.ts-a.ts}).slice(0,50),true):'<div class="empty">لسه مفيش فواتير مسجلة</div>')+'</div>'+suprListHtml();
  return h}
 function editEmp(eid){var e=eid?emp(eid):{name:"",phone:"",type:"monthly",salary:""};openModal('<h3>'+(eid?"تعديل موظف":"موظف جديد")+'</h3><label>الاسم</label><input id="m_name" value="'+esc(e.name)+'"><label>التليفون (اختياري)</label><input id="m_ph" inputmode="tel" value="'+esc(e.phone||"")+'"><label>نوع الراتب</label><select id="m_type"><option value="monthly"'+(e.type==="monthly"?" selected":"")+'>شهري</option><option value="daily"'+(e.type==="daily"?" selected":"")+'>يومية</option></select><label>المبلغ (الراتب الشهري أو اليومية)</label><input id="m_sal" inputmode="decimal" value="'+(e.salary||"")+'"><button class="btn green" onclick="saveEmp('+eid+')">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>')}
 function saveEmp(eid){var n=document.getElementById("m_name").value.trim();if(!n){toast("اكتب الاسم");return}var v={name:n,phone:document.getElementById("m_ph").value.trim(),type:document.getElementById("m_type").value,salary:r2(Math.max(0,num(document.getElementById("m_sal").value)))};if(!commit(function(){ens();if(eid){var e=emp(eid);e.name=v.name;e.phone=v.phone;e.type=v.type;e.salary=v.salary}else{v.id=id();S.employees.push(v)}}))return;closeModal();render();if(eid)empDetail(eid)}
@@ -2042,8 +2173,8 @@ function editSup(sid){var s=sid?sup(sid):{name:"",phone:"",items:"",note:""};ope
 function saveSup(sid){var n=document.getElementById("p_name").value.trim();if(!n){toast("اكتب اسم المورد");return}var v={name:n,phone:document.getElementById("p_ph").value.trim(),items:document.getElementById("p_items").value.trim(),note:document.getElementById("p_note").value.trim()};if(!commit(function(){ens();if(sid){var s=sup(sid);s.name=v.name;s.phone=v.phone;s.items=v.items;s.note=v.note}else{v.id=id();S.suppliers.push(v)}}))return;closeModal();render();if(sid)supDetail(sid)}
 function supDetail(sid){var s=sup(sid);if(!s)return;var b=supBal(sid);var rows=A("supTx").filter(function(x){return x.sid===sid}).sort(function(p,q){return q.ts-p.ts||q.id-p.id});var supInvs=A("invs").filter(function(v){return v.sid===sid}).sort(function(p,q){return q.ts-p.ts});
  openModal('<h3>'+esc(s.name)+'</h3><div class="s">'+esc(s.items||"")+(s.phone?' · '+esc(s.phone):'')+'</div>'+(s.note?'<div class="s">'+esc(s.note)+'</div>':'')+'<div class="total '+(b>0?"low":"")+'">'+(b>0?"عليك "+money(b):b<0?"ليك عنده "+money(-b):"الحساب صفر")+'</div>'+
- '<button class="btn green" onclick="msOpen('+sid+')">🧾 فاتورة جديدة بالأصناف</button><div style="height:8px"></div><div class="row"><button class="btn" onclick="supTx('+sid+',\'buy\')">مشتريات آجل</button><button class="btn green" onclick="supTx('+sid+',\'pay\')">دفعة للمورد</button></div>'+(supInvs.length?'<h3>فواتير المورد ('+supInvs.length+')</h3>'+invListHtml(supInvs,false):'')+'<div style="height:10px"></div><h3>السجل</h3>'+
- (rows.length?rows.map(function(r){return '<div class="item"><div><div class="n">'+(r.type==="buy"?"مشتريات آجل":"دفعة")+'</div><div class="s">'+dayKey(r.ts)+(r.note?' · '+esc(r.note):'')+'</div></div><div><b>'+(r.type==="buy"?"+":"−")+fmt(r.amount)+'</b> <button class="sm red" onclick="delSupTx('+r.id+','+sid+')">×</button></div></div>'}).join(""):'<div class="empty">—</div>')+
+ '<button class="btn green" onclick="msOpen('+sid+')">🧾 فاتورة جديدة بالأصناف</button><div style="height:8px"></div><button class="btn" onclick="suprStart('+sid+')">↩️ مرتجع للمورد</button><div style="height:8px"></div><div class="row"><button class="btn" onclick="supTx('+sid+',\'buy\')">مشتريات آجل</button><button class="btn green" onclick="supTx('+sid+',\'pay\')">دفعة للمورد</button></div>'+(supInvs.length?'<h3>فواتير المورد ('+supInvs.length+')</h3>'+invListHtml(supInvs,false):'')+'<div style="height:10px"></div><h3>السجل</h3>'+
+ (rows.length?rows.map(function(r){var lab=r.type==="buy"?"مشتريات آجل":(r.type==="ret"?"مرتجع للمورد":"دفعة");return '<div class="item"><div><div class="n">'+lab+'</div><div class="s">'+dayKey(r.ts)+(r.note?' · '+esc(r.note):'')+'</div></div><div><b>'+(r.type==="buy"?"+":"−")+fmt(r.amount)+'</b> '+(r.type==="ret"&&r.supRetId?'<button class="sm" onclick="suprDetail('+r.supRetId+')">عرض</button>':'<button class="sm red" onclick="delSupTx('+r.id+','+sid+')">×</button>')+'</div></div>'}).join(""):'<div class="empty">—</div>')+
  '<div style="height:8px"></div><div class="row"><button class="btn gray" onclick="editSup('+sid+')">تعديل</button><button class="btn red" onclick="delSup('+sid+')">حذف</button></div><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إغلاق</button>')}
 function supTx(sid,type){var s=sup(sid);openModal('<h3>'+esc(s.name)+' - '+(type==="buy"?"مشتريات آجل":"دفعة للمورد")+'</h3><label>التاريخ</label><input id="q_date" type="date" value="'+dayKey(Date.now())+'"><label>المبلغ</label><input id="q_amt" inputmode="decimal"><label>ملاحظة (اختياري)</label><input id="q_note"><button class="btn green" onclick="saveSupTx('+sid+',\''+type+'\')">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="supDetail('+sid+')">رجوع</button>')}
 function saveSupTx(sid,type){var a=r2(num(document.getElementById("q_amt").value));if(a<=0){toast("اكتب المبلغ");return}var x={sid:sid,type:type,ts:dateTs(document.getElementById("q_date").value),amount:a,note:document.getElementById("q_note").value.trim()};if(!commit(function(){ens();x.id=id();S.supTx.push(x)}))return;render();supDetail(sid)}
