@@ -88,12 +88,12 @@ th{background:#eef2f5;padding:8px 6px;border-bottom:1px solid #cfd8e0}
 </style>
 </head>
 <body>
-<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v64</small></header>
+<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v65</small></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
 "use strict";
-var APPVER="v64";
+var APPVER="v65";
 var KEY="cashier_v1";var LOADWARN="";
 var S=load();
 var tab="home";
@@ -359,7 +359,7 @@ function retRender(){if(!RQ)return;var s=RQ.sid?S.sales.find(function(x){return 
   if(l.xi){var xit=item(l.xi);var xn=xit?xit.name:'(صنف مش موجود)';var xq=r2((+l.xq||1)*(+l.qty||0));
    h+='<div class="s" style="margin-top:8px;font-weight:700">اللي رجع فعلاً من العميل:</div><div class="row" style="margin-top:4px"><button class="sm '+(l.withx!==0?'green':'gray')+'" onclick="retSetWithx('+ix+',1)">العميل رجّع '+esc(xn)+' كمان</button><button class="sm '+(l.withx===0?'green':'gray')+'" onclick="retSetWithx('+ix+',0)">العميل رجّع الشريط بس</button></div>';
    h+='<div class="s">'+(l.withx!==0?('هيرجع مع السطر: '+esc(xn)+' × '+fmt(+l.xq||1)+' لكل قطعة'+(l.qty>0?(' — إجمالي '+fmt(xq)+'، المخزن '+fmt(xit?xit.qty:0)+' → '+fmt(r2((xit?xit.qty:0)+xq))):'')+'. تكلفة السطر في المرتجع: '+money(r2((+l.buy||0)))):('الترانس مش راجع، فتكلفته بتفضل مع العميل. تكلفة المرتجع = تكلفة الشريط بس '+money(r2(l.bbuy!=null?+l.bbuy:(+l.buy||0)))+' — واكتب المبلغ اللي رجّعته للعميل في خانة سعر المرتجع، البرنامج مش بيحسبه لوحده'))+'</div>'}
-  if(l.ns)h+='<div class="s">الترانس رجع — الشريط هيرجع بالترانس تاني، الكمية في المخزن: '+fmt(st)+' زي ما هي</div>';
+  if(l.ns)h+='<div class="s">الترانس رجع: لو فيه شريط من غير ترانس هيرجع عليه، وإلا هيفضل ترانس لوحده في المخزن. الكمية: '+fmt(st)+' زي ما هي</div>';
   else h+='<div class="s">'+(l.dest==="stock"?'المخزن: '+fmt(st):('المرتجعات: '+fmt(bq)))+' → <b>'+fmt(r2((l.dest==="stock"?st:bq)+(l.qty||0)))+'</b>'+(l.dest==="bucket"?' · المخزن: '+fmt(st)+' زي ما هو':'')+'</div>';
   h+='</div>'});
  if(!RQ.sid){h+='<input id="rt_search" placeholder="🔍 ابحث باسم الصنف" value="'+esc(RQ.search||"")+'" oninput="retSearch(this.value)">';
@@ -832,7 +832,7 @@ function itemsListHtml(){var low=S.settings.low;var list=itemsFilter();var sm=so
   var bq=bucketQty(i.id);
   h+='<div class="item tap" onclick="editItem('+i.id+')">'+itemThumbHtml(i)+'<div style="flex:1"><div class="n">'+esc(i.name)+(i.qty<=low?' <span class="tag red">'+(i.qty<=0?"خلص":"قارب على الانتهاء")+'</span>':'')+'</div><div class="s">'+esc(catOf(i))+'</div>'+
   (i.sell>0?'<div class="s">شراء '+fmt(i.buy)+' · بيع '+fmt(i.sell)+' · ربح القطعة '+fmt(i.sell-i.buy)+' · هامش '+itemMarginTxt(i)+'</div>':'<div class="s"><span class="tag red">بدون سعر</span></div>')+(i.buyChg?'<div class="s"><span class="tag">شراء اتغير '+fmt(i.buyChg.from)+' → '+fmt(i.buyChg.to)+' · البيع لسه '+fmt(i.sell)+'</span></div>':'')+'<div class="s">المباع اليوم: <b>'+fmt(sd)+'</b>'+(bq>0?' · <span class="tag">↩️ في مخزن المرتجعات '+fmt(bq)+'</span>':'')+'</div></div>'+
-  '<div style="text-align:center"><div class="s">الكمية</div><b style="font-size:21px" class="'+(i.qty<=low?"low":"")+'">'+fmt(i.qty)+'</b>'+(itNx(i)>0?'<div class="s" style="font-size:11px">من غير ترانس '+fmt(itNx(i))+'</div>':'')+'</div></div>'});
+  '<div style="text-align:center"><div class="s">الكمية</div><b style="font-size:21px" class="'+(i.qty<=low?"low":"")+'">'+fmt(i.qty)+'</b>'+(itStripped(i)>0?'<div class="s" style="font-size:11px">من غير ترانس '+fmt(itStripped(i))+'</div>':'')+(itLoose(i)>0?'<div class="s" style="font-size:11px">ترانس لوحده '+fmt(itLoose(i))+'</div>':'')+'</div></div>'});
  if(list.length>itemLimit)h+='<div style="height:8px"></div><button class="btn gray" onclick="itemLimit+=200;render()">اعرض المزيد ('+(list.length-itemLimit)+' فاضل)</button>';
  return h}
 var itemsT=0;
@@ -844,7 +844,7 @@ function vItems(){
  h+='<button class="btn" style="background:#3c627f;margin-bottom:8px" onclick="itemPhotosImport()">🖼️ صور الأصناف من كود</button>';
  h+='<button class="btn" style="background:#5b6b7d;margin-bottom:8px" onclick="itemOptionsImport()">🧩 خيارات البيع من كود</button>';
  h+=lowAlert();h+='<div class="chips"><button class="'+(nop?'':'on')+'" onclick="nop=false;lowOnly=false;render()">الكل ('+S.items.length+')</button><button class="'+(lowOnly?'on':'')+'" onclick="lowOnly=true;nop=false;render()">⚠️ قربت تنتهي ('+lowN+')</button><button class="'+(nop?'on':'')+'" onclick="nop=true;lowOnly=false;render()">بدون سعر ('+nopN+')</button></div>'+catChips(icat,'setIcat')+'<button class="sm" style="margin:0 0 8px" onclick="addCat()">+ قسم جديد</button><input id="isearch" placeholder="🔍 ابحث" value="'+esc(itemSearch)+'" oninput="itemsSearch(this.value)">';
- var val=0,cost=0;S.items.forEach(function(i){val+=i.qty*i.sell;cost+=i.qty*i.buy});
+ var val=0,cost=0;S.items.forEach(function(i){val+=itSellVal(i);cost+=itVal(i)});
  if(S.items.length)h+='<div class="stats"><div class="stat"><span>قيمة المخزن (شراء)</span><b>'+money(cost)+'</b></div><div class="stat"><span>قيمة المخزن (بيع)</span><b>'+money(val)+'</b></div></div>';
  h+='<div class="card"><div class="s" style="margin-bottom:6px">عدد الأصناف المعروضة: <b id="icount">'+list.length+'</b>'+(nop?' · اكتب سعر البيع (والشراء لو تحب) واضغط خارج الخانة للحفظ':'')+'</div><div id="items_list">'+itemsListHtml()+'</div></div>';
  return h+bucketHtml()}
@@ -1727,13 +1727,24 @@ function itemOpts(it){return (it&&Array.isArray(it.opts))?it.opts.filter(functio
 function optHas(it){return itemOpts(it).length>0}
 /* --- v64: الشريط بحالتين — بالترانس / من غير ترانس — وترانس لوحده --- */
 function optPoolOf(o){return o?String(o.k||o.pool||"").trim():""}
-function itNx(it){if(!it)return 0;var n=r2(+it.nx||0),q=r2(+it.qty||0);if(n<0)n=0;if(q>=0&&n>q)n=q;return n}
+function nxClamp(it,n){var q=r2(+it.qty||0);var x=r2(+n||0);var cap=(q>0?q:0);if(x>cap)x=cap;return x}
+function itNx(it){return it?nxClamp(it,+it.nx||0):0}
+function itStripped(it){var n=itNx(it);return n>0?n:0}
+function itLoose(it){var n=itNx(it);return n<0?r2(-n):0}
 function itTc(it){return it?r2(Math.max(0,+it.tc||0)):0}
-function itWith(it){return it?r2((+it.qty||0)-itNx(it)):0}
+function itWith(it){return it?r2((+it.qty||0)-itStripped(it)):0}
+function itVal(it){if(!it)return 0;return r2((+it.qty||0)*(+it.buy||0)-itNx(it)*itTc(it))}
+function optPriceOf(it,pk){var os=itemOpts(it);for(var i=0;i<os.length;i++){if(optPoolOf(os[i])===pk)return r2(+os[i].p||0)}return null}
+function itSellVal(it){if(!it)return 0;var q=r2(+it.qty||0),sv=r2(+it.sell||0),st=itStripped(it),lo=itLoose(it);
+ var pn=optPriceOf(it,"n"),pt=optPriceOf(it,"t");
+ var v=r2((q-st)*sv);
+ if(st>0)v=r2(v+st*(pn!=null?pn:sv));
+ if(lo>0)v=r2(v+lo*(pt!=null?pt:0));
+ return v}
 function lnNs(l){return !!(l&&l.ns)}
 function lnPool(l){return (l&&l.pk)?String(l.pk):""}
 function lnStockQ(l){return lnNs(l)?0:(+l.qty||0)}
-function setNx(it,v){if(!it)return;var q=r2(+it.qty||0);var n=r2(+v||0);if(n<0)n=0;if(q>=0&&n>q)n=q;it.nx=n}
+function setNx(it,v){if(!it)return;it.nx=nxClamp(it,v)}
 function optPoolMoves(lines){var m={};lines.forEach(function(l){if(!l)return;var q=+l.qty||0;if(q<=0)return;var k=lnPool(l);
  if(k==="n")m[l.iid]=r2((m[l.iid]||0)-q);
  else if(k==="t")m[l.iid]=r2((m[l.iid]||0)+q)});return m}
@@ -1748,8 +1759,8 @@ function optPick(list,iid){
   var pk=optPoolOf(o);var ex="";
   if(o.xi&&item(o.xi))ex='<div class="s">وبينزل معاه من المخزن: '+esc(item(o.xi).name)+' × '+fmt(o.xq||1)+'</div>';
   else if(pk==="w")ex='<div class="s">المتاح بالترانس: '+fmt(itWith(it))+' · بيتخصم من المخزن</div>';
-  else if(pk==="n")ex='<div class="s">جاهز من غير ترانس: '+fmt(itNx(it))+' · بيتخصم من المخزن</div>';
-  else if(pk==="t")ex='<div class="s">الشريط يفضل في المخزن من غير ترانس · المتاح بالترانس: '+fmt(itWith(it))+'</div>';
+  else if(pk==="n")ex='<div class="s">جاهز من غير ترانس: '+fmt(itStripped(it))+(itLoose(it)>0?(' · ترانس لوحده في المخزن: '+fmt(itLoose(it))):'')+' · بيتخصم من المخزن</div>';
+  else if(pk==="t")ex='<div class="s">'+(itLoose(it)>0?('فيه ترانس لوحده: '+fmt(itLoose(it))+' · '):'')+'الشريط يفضل في المخزن من غير ترانس · المتاح بالترانس: '+fmt(itWith(it))+'</div>';
   h+='<button class="btn" style="width:100%;text-align:right;margin-bottom:8px" onclick="optChoose(\''+list+'\','+iid+','+k+')"><b>'+esc(o.l||"")+'</b> — '+money(o.p||0)+ex+'</button>'});
  h+='<div style="height:4px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>';
  openModal(h)}
@@ -1778,8 +1789,8 @@ function optCheck(lines){
  var nN={},nT={};
  (lines||[]).forEach(function(l){if(!l)return;var q=+l.qty||0;if(q<=0)return;var k=lnPool(l);
   if(k==="n")nN[l.iid]=r2((nN[l.iid]||0)+q);else if(k==="t")nT[l.iid]=r2((nT[l.iid]||0)+q)});
- Object.keys(nN).forEach(function(k){var it=item(+k);if(!it)return;if(nN[k]>itNx(it))out.push("«"+it.name+"» من غير ترانس: الجاهز "+fmt(itNx(it))+" والمطلوب "+fmt(nN[k]))});
- Object.keys(nT).forEach(function(k){var it=item(+k);if(!it)return;if(nT[k]>itWith(it))out.push("«"+it.name+"» ترانس لوحده: المتاح بالترانس "+fmt(itWith(it))+" والمطلوب "+fmt(nT[k]))});
+ Object.keys(nN).forEach(function(k){var it=item(+k);if(!it)return;if(nN[k]>itStripped(it))out.push("«"+it.name+"» من غير ترانس: الجاهز "+fmt(itStripped(it))+" والمطلوب "+fmt(nN[k])+" — هيتفك ترانس من شريط كامل ويفضل ترانس لوحده في المخزن")});
+ Object.keys(nT).forEach(function(k){var it=item(+k);if(!it)return;var lo=itLoose(it);var need=r2(Math.max(0,nT[k]-lo));if(need>itWith(it))out.push("«"+it.name+"» ترانس لوحده: فيه "+fmt(lo)+" لوحدهم والمتاح بالترانس "+fmt(itWith(it))+" والمطلوب "+fmt(nT[k]))});
  return out.join("\n")}
 function optDeduct(lines){optExtras(lines).forEach(function(x){var it=item(x.iid);if(it)it.qty=r2(it.qty-x.qty)});optPoolApply(optPoolMoves(lines||[]),1)}
 function optRestore(lines){optExtras(lines).forEach(function(x){var it=item(x.iid);if(it)it.qty=r2(it.qty+x.qty)});optPoolApply(optPoolMoves(lines||[]),-1)}
@@ -1799,7 +1810,7 @@ function optEditorHtml(i){
   else if(pk==="t")nt='ترانس لوحده — الشريط يفضل من غير ترانس';
   h+='<div class="item" style="padding:4px 2px"><div><div class="n">'+esc(o.l||"")+'</div><div class="s">'+nt+'</div></div><b>'+fmt(o.p||0)+'</b></div>'});
  if(itemOpts(i).some(function(o){return optPoolOf(o)==="n"||optPoolOf(o)==="t"}))
-  h+='<div class="s" style="margin-top:4px">من غير ترانس جاهز: <b>'+fmt(itNx(i))+'</b> · بالترانس: <b>'+fmt(itWith(i))+'</b>'+(itTc(i)>0?(' · تكلفة الترانس جوه الشريط '+fmt(itTc(i))):'')+'</div>';
+  h+='<div class="s" style="margin-top:4px">من غير ترانس جاهز: <b>'+fmt(itStripped(i))+'</b> · ترانس لوحده في المخزن: <b>'+fmt(itLoose(i))+'</b> · بالترانس: <b>'+fmt(itWith(i))+'</b>'+(itTc(i)>0?(' · تكلفة الترانس جوه الشريط '+fmt(itTc(i))):'')+'</div>';
  h+='<button class="sm red" style="margin-top:4px" onclick="optClear('+(i&&i.id?i.id:0)+')">شيل الخيارات</button></div>';
  return h}
 function optClear(iid){if(!iid)return;var it=item(iid);if(!it)return;
