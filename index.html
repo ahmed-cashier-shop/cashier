@@ -88,12 +88,12 @@ th{background:#eef2f5;padding:8px 6px;border-bottom:1px solid #cfd8e0}
 </style>
 </head>
 <body>
-<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v61</small></header>
+<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v62</small></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
 "use strict";
-var APPVER="v61";
+var APPVER="v62";
 var KEY="cashier_v1";var LOADWARN="";
 var S=load();
 var tab="home";
@@ -1485,10 +1485,16 @@ function pnlCalc(from,to){
   if(x.cat==="بضاعة"){expStock+=amt;return}
   if(x.cat==="رواتب"){expSal+=amt;return}
   expOther+=amt});
+ var retRev=0,retCogs=0,retEstCogs=0,retEstN=0,retN=0;
+ (S.returns||[]).forEach(function(r){if(!inDayRange(r.ts,from,to))return;retN++;
+  (r.lines||[]).forEach(function(l){retRev+=(+l.qty||0)*(+l.price||0);
+   if(l.buy==null){var it=item(l.iid);retEstCogs+=(it?(+it.buy||0):0)*(+l.qty||0);retEstN++}
+   else retCogs+=(+l.qty||0)*(+l.buy||0)})});
  var dep=0;A("assets").forEach(function(a){dep+=assetDepBetween(a,dateTs(from)-43200000,dateTs(to)+43200000)});
- var gross=r2(rev-cogs-estCogs);
+ var netRev=r2(rev-retRev),netCogs=r2(cogs-retCogs-retEstCogs);
+ var gross=r2(netRev-netCogs-estCogs);
  var net=r2(gross-expOther-expSal-dep);
- return{rev:r2(rev),cogs:r2(cogs),estCogs:r2(estCogs),estN:estN,salesN:salesN,expOther:r2(expOther),expSal:r2(expSal),expStock:r2(expStock),dep:r2(dep),gross:gross,net:net}}
+ return{rev:r2(rev),cogs:r2(cogs),estCogs:r2(estCogs),estN:estN,salesN:salesN,retRev:r2(retRev),retCogs:r2(retCogs),retEstCogs:r2(retEstCogs),retEstN:retEstN,retN:retN,netRev:netRev,netCogs:netCogs,expOther:r2(expOther),expSal:r2(expSal),expStock:r2(expStock),dep:r2(dep),gross:gross,net:net}}
 function pnlSet(m){pnlMode=m;if(m==="custom"&&!pnlFrom){pnlFrom=pnlRange().from;pnlTo=dayKey(Date.now())}render()}
 function pnlRow(label,val,note,strong){return '<div class="item" style="padding:8px 4px;align-items:flex-start"><div style="flex:1"><div class="n"'+(strong?' style="font-size:17px"':'')+'>'+label+'</div>'+(note?'<div class="s">'+note+'</div>':'')+'</div><b dir="ltr" style="white-space:nowrap;font-size:'+(strong?'19px':'16px')+';color:'+(val<0?'#c0392b':(strong?'#1d6b3a':'#2f506b'))+'">'+money(val)+'</b></div>'}
 function vPnl(){
@@ -1502,7 +1508,12 @@ function vPnl(){
  if(pnlMode==="custom")h+='<div class="row" style="margin-bottom:8px"><div style="min-width:0"><label>من</label><input id="pnl_f" type="date" style="width:100%;min-width:0" value="'+esc(r.from)+'" onchange="pnlFrom=this.value;render()"></div><div style="min-width:0"><label>إلى</label><input id="pnl_t" type="date" style="width:100%;min-width:0" value="'+esc(r.to)+'" onchange="pnlTo=this.value;render()"></div></div>';
  h+='<div class="s" style="margin-bottom:4px">الفترة: من '+esc(r.from)+' إلى '+esc(r.to)+'</div>';
  h+=pnlRow("الإيرادات (مبيعات الفترة)",c.rev,c.salesN+" فاتورة بيع في الفترة");
+ if(c.retN)h+=pnlRow("مرتجعات العملاء (ناقص)",-c.retRev,c.retN+" مرتجع في الفترة — بيتخصم من إيرادات نفس الفترة");
+ if(c.retN)h+=pnlRow("صافي الإيرادات",c.netRev,"الإيرادات ناقص المرتجعات");
  h+=pnlRow("تكلفة المبيعات",c.cogs,"بسعر الشراء المسجل في كل سطر وقت البيع");
+ if(c.retN)h+=pnlRow("تكلفة المرتجعات (ناقص)",-c.retCogs,"بسعر الشراء المسجل في سطر المرتجع وقت البيع الأصلي");
+ if(c.retEstN)h+=pnlRow("تكلفة تقديرية لمرتجع قديم (ناقص)",-c.retEstCogs,c.retEstN+" سطر مرتجع من غير سعر شراء محفوظ — اتحسب بسعر الشراء الحالي (تقديري)");
+ if(c.retN)h+=pnlRow("صافي تكلفة المبيعات",c.netCogs,"التكلفة ناقص تكلفة المرتجعات");
  if(c.estN)h+=pnlRow("تكلفة تقديرية لسطور قديمة",c.estCogs,c.estN+" سطر من غير سعر شراء محفوظ — اتحسبت بسعر الشراء الحالي (تقديري)");
  h+=pnlRow("إجمالي الربح",c.gross,"",true);
  h+=pnlRow("المصروفات",c.expOther,"من شاشة الحسابات، من غير الرواتب ومن غير مشتريات بضاعة");
