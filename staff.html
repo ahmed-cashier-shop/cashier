@@ -119,7 +119,7 @@ function pvZoomToggle(cx,cy){var area=document.getElementById("pv_area"),im=docu
  im.style.transition="transform .18s";pvApply();setTimeout(function(){var i2=document.getElementById("pv_img");if(i2)i2.style.transition=""},220)}
 
 function applyText(txt){try{var d=JSON.parse(String(txt).trim());if(!d||!Array.isArray(d.items))throw 0;
- var clean={v:1,t:d.t||Date.now(),shop:String(d.shop||""),items:d.items.map(function(i){return {n:String(i.n),c:String(i.c||"أخرى"),s:+i.s||0,q:+i.q||0,p:String(i.p||""),p2:String(i.p2||"")}})};
+ var clean={v:1,t:d.t||Date.now(),shop:String(d.shop||""),items:d.items.map(function(i){return {n:String(i.n),c:String(i.c||"أخرى"),s:+i.s||0,q:+i.q||0,p:String(i.p||""),p2:String(i.p2||""),o:(Array.isArray(i.o)?i.o.map(function(x){return [String((x&&x[0])||""),+((x&&x[1])||0)]}).slice(0,4):[])}})};
  try{localStorage.setItem(KEY,JSON.stringify(clean))}catch(e){alert("مساحة التخزين على التليفون مش كفاية للقايمة بالصور. ممكن تطلب من صاحب المحل يبعتها من غير صور، أو تمسح بيانات المتصفح الأول.");return}
  D=clean;cat="";q="";render();alert("تم تحديث الأسعار ("+clean.items.length+" صنف)")}catch(e){alert("الملف أو الكود غير صالح. اطلب من صاحب المحل يبعته تاني.")}}
 function imp(inp){var f=inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){applyAny(r.result);inp.value=""};r.readAsText(f)}
@@ -155,7 +155,7 @@ function render(){var a=document.getElementById("app");
  var ch='<div class="cchips"><button class="'+(cat?'':'on')+'" onclick="setCat(\'\')">الكل ('+D.items.length+')</button>'+order.map(function(c,ix){return '<button class="'+(cat===c?'on':'')+'" onclick="setCat(O['+ix+'])">'+esc(c)+' ('+cn[c]+')</button>'}).join("")+'</div>';
  window.O=order;
  var nq=nz(q);var list=D.items.filter(function(i){return (!cat||i.c===cat)&&(!nq||nz(i.n).indexOf(nq)>-1)});
- var t='<div class="card" style="padding:0"><table><tr><th>الصنف</th><th>السعر</th><th>الكمية</th></tr>'+list.map(function(i){return '<tr><td><div class="inm">'+thumb(i)+'<span>'+esc(i.n)+'</span></div></td><td class="p">'+fmt(i.s)+' ج</td><td class="q '+(i.q<=0?'low':'')+'">'+(i.q<=0?'خلص':fmt(i.q))+'</td></tr>'}).join("")+'</table>'+(list.length?'':'<div class="empty">لا يوجد صنف</div>')+'</div>';
+ var t='<div class="card" style="padding:0"><table><tr><th>الصنف</th><th>السعر</th><th>الكمية</th></tr>'+list.map(function(i){return '<tr><td><div class="inm">'+thumb(i)+'<span>'+esc(i.n)+'</span></div></td><td class="p">'+fmt(i.s)+' ج'+((i.o&&i.o.length)?('<div style="font-weight:400;color:#5b6675;font-size:11px;line-height:1.5;white-space:normal">'+i.o.map(function(o){return esc(o[0])+' '+fmt(o[1])}).join(' · ')+'</div>'):'')+'</td><td class="q '+(i.q<=0?'low':'')+'">'+(i.q<=0?'خلص':fmt(i.q))+'</td></tr>'}).join("")+'</table>'+(list.length?'':'<div class="empty">لا يوجد صنف</div>')+'</div>';
  a.innerHTML='<input id="sq" placeholder="🔍 ابحث باسم الصنف" value="'+esc(q)+'" oninput="q=this.value;keep()">'+ch+t+btn}
 function keep(){var el=document.getElementById("sq");var p=el.selectionStart;render();var e=document.getElementById("sq");e.focus();try{e.setSelectionRange(p,p)}catch(x){}}
 render();
