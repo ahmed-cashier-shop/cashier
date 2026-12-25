@@ -88,12 +88,12 @@ th{background:#eef2f5;padding:8px 6px;border-bottom:1px solid #cfd8e0}
 </style>
 </head>
 <body>
-<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v69</small></header>
+<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v70</small></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
 "use strict";
-var APPVER="v69";
+var APPVER="v70";
 var KEY="cashier_v1";var LOADWARN="";
 var S=load();
 var tab="home";
@@ -110,6 +110,25 @@ function commit(fn){var snap=JSON.stringify(S);fn();if(save())return true;S=JSON
 function saveFailModal(){openModal('<h3 style="color:#c0392b">⚠️ لم يتم الحفظ!</h3><p>التليفون رفض حفظ البيانات (الذاكرة ممتلئة أو المتصفح في وضع خاص أو التخزين متوقف). <b>العملية الأخيرة لم تتم وتم التراجع عنها</b> وبياناتك القديمة كما هي. لا تعتمد على البرنامج قبل حل المشكلة.</p><p>الحل: اضغط حفظ نسخة احتياطية الآن، ثم حرر مساحة على التليفون أو افتح البرنامج من متصفح عادي (مش خاص)، ثم استرجع النسخة.</p><button class="btn green" onclick="exportJSON(true)">حفظ نسخة احتياطية الآن</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إغلاق</button>')}
 function id(){return S.seq++}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+
+/* ===== أرقام التليفون: الصيغة الدولية للواتساب ===== */
+var PH_AR="٠١٢٣٤٥٦٧٨٩",PH_FA="۰۱۲۳۴۵۶۷۸۹";
+function phoneDigits(p){var s=String(p==null?"":p),o="";for(var i=0;i<s.length;i++){var ch=s.charAt(i),a=PH_AR.indexOf(ch),b=PH_FA.indexOf(ch);if(a>-1)o+=a;else if(b>-1)o+=b;else if(ch>="0"&&ch<="9")o+=ch}return o}
+function egMobile(p){var d=phoneDigits(p);if(!d)return "";
+ if(d.slice(0,2)==="00")d=d.slice(2);
+ if(d.length===13&&d.slice(0,3)==="200")d="20"+d.slice(3);
+ if(d.length===12&&d.slice(0,2)==="20")d=d.slice(2);
+ if(d.length===11&&d.charAt(0)==="0")d=d.slice(1);
+ return (d.length===10&&/^1[0125]\d{8}$/.test(d))?"20"+d:""}
+function waLink(p){var w=egMobile(p);return w||phoneDigits(p)}
+function phDisp(p){var w=egMobile(p);return w?("\u2066+"+w.slice(0,2)+" "+w.slice(2,4)+" "+w.slice(4,8)+" "+w.slice(8)+"\u2069"):String(p==null?"":p)}
+function telNum(p){var w=egMobile(p);if(w)return "+"+w;return phoneDigits(p)}
+function phStore(p){var w=egMobile(p);return w?("+"+w):String(p==null?"":p).trim()}
+function phKeys(p){var d=phoneDigits(p),k=[];if(!d)return k;k.push(d);var w=egMobile(p);if(w){k.push(w);k.push("0"+w.slice(2))}return k}
+function phMatch(ph,q){var qd=phoneDigits(q);if(!qd)return false;var qw=egMobile(q),qn=qw?qw.slice(2):"",ks=phKeys(ph);
+ for(var i=0;i<ks.length;i++){if(ks[i].indexOf(qd)>-1)return true}
+ if(qn)for(var j=0;j<ks.length;j++){if(ks[j].indexOf(qn)>-1)return true}
+ return false}
 function num(v){v=String(v==null?"":v).replace(/[٠-٩]/g,function(d){return "٠١٢٣٤٥٦٧٨٩".indexOf(d)}).replace(/٫/g,".").replace(/,/g,".");var n=parseFloat(v);return isNaN(n)?0:n}
 function r2(n){return Math.round(n*100)/100}
 function fmt(n){n=r2(n);return n.toLocaleString("en-US",{maximumFractionDigits:2})}
@@ -260,8 +279,8 @@ function receiptText(s){var c=s.cid?cust(s.cid):null;var t=(S.settings.shop||"ف
  t+="------------------\nالإجمالي: "+fmt(saleTotal(s))+" ج.م\nالمدفوع: "+fmt(s.paid)+" ج.م\n";
  var rest=r2(saleTotal(s)-s.paid);if(rest>0)t+="الباقي: "+fmt(rest)+" ج.م\n";if(c&&owed(c.id)>0)t+="إجمالي المطلوب منك: "+fmt(owed(c.id))+" ج.م\n";return t+"شكرا لتعاملكم"}
 function showReceipt(sid){var s=S.sales.find(function(x){return x.id===sid});var txt=receiptText(s);var c=s.cid?cust(s.cid):null;
- var ph=c&&c.phone?c.phone.replace(/\D/g,""):"";if(ph.indexOf("0")===0)ph="2"+ph;
- openModal('<h3>✅ تم البيع</h3><div class="rec">'+esc(txt)+'</div><div style="height:8px"></div><a class="btn" style="display:block;text-align:center;text-decoration:none;background:#25a244;border-radius:10px;padding:12px;color:#fff;font-weight:700" href="https://wa.me/'+ph+'?text='+encodeURIComponent(txt)+'" target="_blank">إرسال الفاتورة واتساب</a><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إغلاق</button>')}
+ var ph=c&&c.phone?waLink(c.phone):"";
+ openModal('<h3>✅ تم البيع</h3><div class="rec">'+esc(txt)+'</div><div style="height:8px"></div><button class="btn green" onclick="invPdfShare('+sid+')">📄 مشاركة الفاتورة PDF (واتساب)</button><div style="height:8px"></div><a class="btn" style="display:block;text-align:center;text-decoration:none;background:#5b6b7d;border-radius:10px;padding:12px;color:#fff;font-weight:700" href="https://wa.me/'+ph+'?text='+encodeURIComponent(txt)+'" target="_blank">📤 إرسال كنص واتساب</a><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إغلاق</button>')}
 function delSale(sid){var s=S.sales.find(function(x){return x.id===sid});if(!s)return;
  var rr=(S.returns||[]).filter(function(r){return r.sid===sid});
  if(rr.length){toast("الفاتورة عليها "+rr.length+" مرتجع - امسح المرتجع الأول");return}
@@ -639,29 +658,46 @@ function editSaleOpen(sid){
  edRender();
 }
 function edTotal(){return r2((ED.lines||[]).reduce(function(a,l){return a+l.qty*l.price},0))}
+function edLinesHtml(){
+ var h="";
+ ED.lines.forEach(function(l,ix){
+  h+='<div class="cart"><div class="row"><b style="flex:3">'+esc(l.name)+(l.nc?' <span class="tag">تكلفة غير معروفة</span>':'')+'</b><button class="sm red" style="flex:0 0 auto" onclick="edRm('+ix+')">حذف</button></div>'+
+  '<div class="row" style="margin-top:6px"><div><label>الكمية</label><input inputmode="decimal" value="'+l.qty+'" oninput="edSetLite('+ix+',\'qty\',this.value)"></div><div><label>سعر البيع</label><input inputmode="decimal" value="'+l.price+'" oninput="edSetLite('+ix+',\'price\',this.value)"></div><div style="text-align:left"><b id="edl_'+ix+'">'+fmt(r2(l.qty*l.price))+'</b></div></div></div>';
+ });
+ if(!ED.lines.length)h+='<div class="empty">مفيش سطور — الفاتورة مش هتتحفظ فاضية</div>';
+ return h}
+function edListHtml(){
+ var q=String(ED.q||"").trim().toLowerCase();
+ var list=S.items.filter(function(i){return !q||String(i.name||"").toLowerCase().indexOf(q)>-1}).slice(0,15);
+ if(!list.length)return '<div class="empty">مفيش صنف بالاسم ده</div>';
+ return list.map(function(i){return '<div class="item tap" onclick="edAdd('+i.id+')"><div><div class="n">'+esc(i.name)+'</div><div class="s">متاح: '+fmt(i.qty)+' · بيع '+fmt(i.sell)+'</div></div><b>'+(i.sell>0?fmt(i.sell)+' ج':'بدون سعر')+'</b></div>'}).join("")}
 function edRender(){
  if(!ED)return;
  var s=S.sales.find(function(x){return x.id===ED.sid});if(!s){ED=null;closeModal();return}
  var rets=(S.returns||[]).filter(function(r){return r.sid===ED.sid});
  var h='<h3>✏️ تعديل الفاتورة '+ED.sid+'</h3><div class="s" style="margin-bottom:6px">المخزن بيتغير بالفرق بس: اللي بتزوّده بينزل، واللي بتشيله بيرجع.</div>';
  if(rets.length)h+='<div class="card" style="background:#fff7e0;border:2px solid #c98a00"><b>⚠️ الفاتورة دي عليها '+rets.length+' مرتجع</b><div class="s">المرتجع محسوب على السطور القديمة. لو قللت كمية صنف أقل من الكمية المرتجعة، الحفظ هيتوقف.</div></div>';
- ED.lines.forEach(function(l,ix){
-  h+='<div class="cart"><div class="row"><b style="flex:3">'+esc(l.name)+(l.nc?' <span class="tag">تكلفة غير معروفة</span>':'')+'</b><button class="sm red" style="flex:0 0 auto" onclick="edRm('+ix+')">حذف</button></div>'+
-  '<div class="row" style="margin-top:6px"><div><label>الكمية</label><input inputmode="decimal" value="'+l.qty+'" onchange="edSet('+ix+',\'qty\',this.value)"></div><div><label>سعر البيع</label><input inputmode="decimal" value="'+l.price+'" onchange="edSet('+ix+',\'price\',this.value)"></div><div style="text-align:left"><b>'+fmt(r2(l.qty*l.price))+'</b></div></div></div>';
- });
- h+='<input id="ed_search" placeholder="🔍 زوّد صنف من المخزن" value="'+esc(ED.q)+'" oninput="ED.q=this.value;edRender();var e=document.getElementById(\'ed_search\');if(e){e.focus();try{e.setSelectionRange(e.value.length,e.value.length)}catch(x){}}}">';
- var list=S.items.filter(function(i){return !ED.q||i.name.toLowerCase().indexOf(ED.q.toLowerCase())>-1}).slice(0,15);
- list.forEach(function(i){h+='<div class="item tap" onclick="edAdd('+i.id+')"><div><div class="n">'+esc(i.name)+'</div><div class="s">متاح: '+fmt(i.qty)+' · بيع '+fmt(i.sell)+'</div></div><b>'+(i.sell>0?fmt(i.sell)+' ج':'بدون سعر')+'</b></div>'});
- if(!ED.lines.length)h+='<div class="empty">مفيش سطور — الفاتورة مش هتتحفظ فاضية</div>';
- h+='<div class="total">الإجمالي الجديد: '+money(edTotal())+'</div>';
+ h+='<div id="ed_lines">'+edLinesHtml()+'</div>';
+ h+='<input id="ed_search" placeholder="🔍 زوّد صنف من المخزن" value="'+esc(ED.q)+'" oninput="edQ(this.value)">';
+ h+='<div id="ed_list">'+edListHtml()+'</div>';
+ h+='<div class="total" id="ed_tot">الإجمالي الجديد: '+money(edTotal())+'</div>';
  h+='<button class="btn green" onclick="edReview()">مراجعة التعديل</button><div style="height:8px"></div><button class="btn gray" onclick="ED=null;saleModal('+s.id+')">إلغاء</button>';
  openModal(h);
 }
-function edSet(ix,k,v){var x=num(v);if(k==="qty"){if(x<=0){ED.lines.splice(ix,1)}else ED.lines[ix].qty=x}else{ED.lines[ix].price=Math.max(0,x)}edRender()}
-function edRm(ix){ED.lines.splice(ix,1);edRender()}
+function edPaint(){if(!ED)return;
+ var L=document.getElementById("ed_lines");if(L)L.innerHTML=edLinesHtml();
+ var X=document.getElementById("ed_list");if(X)X.innerHTML=edListHtml();
+ var T=document.getElementById("ed_tot");if(T)T.textContent='الإجمالي الجديد: '+money(edTotal())}
+function edQ(v){if(!ED)return;ED.q=v;var X=document.getElementById("ed_list");if(X)X.innerHTML=edListHtml()}
+function edSetLite(ix,k,v){if(!ED||!ED.lines[ix])return;var x=num(v);if(x<0)x=0;
+ if(k==="qty")ED.lines[ix].qty=x;else ED.lines[ix].price=x;
+ var b=document.getElementById("edl_"+ix);if(b)b.textContent=fmt(r2(ED.lines[ix].qty*ED.lines[ix].price));
+ var T=document.getElementById("ed_tot");if(T)T.textContent='الإجمالي الجديد: '+money(edTotal())}
+function edSet(ix,k,v){if(!ED||!ED.lines[ix])return;var x=num(v);if(k==="qty"){if(x<=0){ED.lines.splice(ix,1)}else ED.lines[ix].qty=x}else{ED.lines[ix].price=Math.max(0,x)}edPaint()}
+function edRm(ix){ED.lines.splice(ix,1);edPaint()}
 function edAdd(iid){var it=item(iid);if(!it)return;var l=ED.lines.filter(function(x){return x.iid===iid})[0];
  if(l){l.qty=r2(l.qty+1)}else{ED.lines.push({iid:iid,name:it.name,qty:1,price:it.sell||0,buy:it.buy||0,nc:(!(it.buy>0))})}
- edRender()}
+ edPaint();var e=document.getElementById("ed_search");if(e){try{e.focus();e.setSelectionRange(e.value.length,e.value.length)}catch(x){}}}
 function edPlan(){
  var s=S.sales.find(function(x){return x.id===ED.sid});
  var oldM={},newM={};
@@ -687,6 +723,7 @@ function edPlan(){
 }
 function edReview(){
  if(!ED||!ED.lines.length){toast("الفاتورة مش هتتحفظ من غير سطور");return}
+ var z=ED.lines.filter(function(l){return !(l.qty>0)})[0];if(z){toast("فيه سطر كميته صفر: "+z.name+" — اكتب كمية أو احذفه بزر حذف");return}
  var s=S.sales.find(function(x){return x.id===ED.sid});if(!s)return;
  var p=edPlan();
  if(p.bad.length){openModal('<h3>⚠️ مش هينفع</h3><div class="card" style="background:#fbe3e0;border:2px solid #c0392b;color:#8e1d12"><b>فيه كمية أقل من المرتجع المسجل:</b><div class="s" style="color:#8e1d12">'+p.bad.map(function(b){return '• '+esc(b.name)+': رجع '+fmt(b.ret)+' والكمية الجديدة '+fmt(b.sold)}).join('<br>')+'</div></div><button class="btn gray" onclick="edRender()">رجوع للتعديل</button>');return}
@@ -723,6 +760,176 @@ function edSave(){
  ED=null;render();saleModal(sid);toast("اتحفظ التعديل — الإجمالي بقى "+fmt(r2(S.sales.find(function(x){return x.id===sid}).lines.reduce(function(a,l){return a+l.qty*l.price},0))))
 }
 
+/* ---------- PDF: فاتورة وكشف حساب ---------- */
+var PDF_W=1240,PDF_H=1754,PDF_M=70,PDF_FONT='system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif';
+function pdfT(doc,txt,size,bold,color,align,x,y){
+ var c=doc.cur.ctx;c.font=(bold?"700 ":"400 ")+size+"px "+PDF_FONT;c.fillStyle=color||"#1a1f24";
+ c.textAlign=align||"right";c.fillText(String(txt==null?"":txt),x==null?(PDF_W-PDF_M):x,y)}
+function pdfTW(doc,txt,size,bold){var c=doc.cur.ctx;c.font=(bold?"700 ":"400 ")+size+"px "+PDF_FONT;return c.measureText(String(txt==null?"":txt)).width}
+function pdfFit(doc,txt,size,bold,max){var t=String(txt==null?"":txt);if(pdfTW(doc,t,size,bold)<=max)return t;
+ while(t.length>2&&pdfTW(doc,t+"…",size,bold)>max)t=t.slice(0,-1);return t+"…"}
+function pdfHr(doc,y,col){var c=doc.cur.ctx;c.strokeStyle=col||"#d7dee5";c.lineWidth=2;c.beginPath();c.moveTo(PDF_M,y);c.lineTo(PDF_W-PDF_M,y);c.stroke()}
+function pdfBand(doc,cy,h,col){var c=doc.cur.ctx;c.fillStyle=col;c.fillRect(PDF_M,cy-h/2,PDF_W-2*PDF_M,h)}
+function pdfPage(doc,first){
+ var cv=document.createElement("canvas");cv.width=PDF_W;cv.height=PDF_H;
+ var x=cv.getContext("2d");x.fillStyle="#ffffff";x.fillRect(0,0,PDF_W,PDF_H);
+ try{x.direction="rtl"}catch(e){}
+ x.textBaseline="middle";doc.cur={c:cv,ctx:x};doc.pages.push(doc.cur);doc.y=PDF_M;
+ if(first){
+  pdfT(doc,doc.shop,40,1,"#12202e","right",PDF_W-PDF_M,PDF_M+42);
+  doc.y=PDF_M+96;
+  pdfT(doc,doc.title,32,1,"#3c627f","right",PDF_W-PDF_M,doc.y);doc.y+=50;
+  if(doc.sub){pdfT(doc,doc.sub,22,0,"#5b6b7d","right",PDF_W-PDF_M,doc.y);doc.y+=40}
+ }else{
+  pdfT(doc,doc.shop+" · "+doc.title,26,1,"#3c627f","right",PDF_W-PDF_M,PDF_M+40);doc.y=PDF_M+96;
+ }
+ pdfHr(doc,doc.y);doc.y+=38;
+ return doc}
+function pdfNeed(doc,h){if(doc.y+h>PDF_H-PDF_M-60){pdfPage(doc,false);if(doc.head)doc.head(doc);return true}return false}
+function pdfFooter(doc){
+ var n=doc.pages.length;
+ doc.pages.forEach(function(p,i){
+  var c=p.ctx;c.font="400 18px "+PDF_FONT;c.fillStyle="#8a94a0";c.textAlign="center";
+  c.fillText("صفحة "+(i+1)+" من "+n+" · "+dayKey(Date.now()),PDF_W/2,PDF_H-PDF_M/2+4);
+ });
+ return doc}
+function canvasJpeg(cv,q){var d=cv.toDataURL("image/jpeg",q||0.85),b=atob(d.split(",")[1]||""),u=new Uint8Array(b.length);
+ for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return {jpeg:u,w:cv.width,h:cv.height}}
+function pdfBlob(doc){
+ pdfFooter(doc);
+ var pages=doc.pages.map(function(p){return canvasJpeg(p.c,0.85)});
+ var n=pages.length,chunks=[],len=0,offs={};
+ function u8(s){var a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i)&255;return a}
+ function put(x){chunks.push(x);len+=x.length}
+ function puts(t){put(u8(t))}
+ function obj(num,parts){offs[num]=len;puts(num+" 0 obj\n");
+  parts.forEach(function(x){if(typeof x==="string")puts(x);else put(x)});puts("\nendobj\n")}
+ puts("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+ var pageIds=[],contIds=[],imgIds=[],i;
+ for(i=0;i<n;i++){pageIds.push(3+i);contIds.push(3+n+i);imgIds.push(3+2*n+i)}
+ obj(1,["<< /Type /Catalog /Pages 2 0 R >>"]);
+ obj(2,["<< /Type /Pages /Kids ["+pageIds.map(function(x){return x+" 0 R"}).join(" ")+"] /Count "+n+" >>"]);
+ for(i=0;i<n;i++){
+  obj(pageIds[i],["<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 "+imgIds[i]+" 0 R >> >> /Contents "+contIds[i]+" 0 R >>"]);
+  var cs="q 595.28 0 0 841.89 0 0 cm /Im0 Do Q";
+  obj(contIds[i],["<< /Length "+cs.length+" >>\nstream\n"+cs+"\nendstream"]);
+  obj(imgIds[i],["<< /Type /XObject /Subtype /Image /Width "+pages[i].w+" /Height "+pages[i].h+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+pages[i].jpeg.length+" >>\nstream\n",pages[i].jpeg,"\nendstream"]);
+ }
+ var xref=len,maxObj=3*n+2;
+ puts("xref\n0 "+(maxObj+1)+"\n0000000000 65535 f \n");
+ for(var k=1;k<=maxObj;k++)puts(("0000000000"+offs[k]).slice(-10)+" 00000 n \n");
+ puts("trailer\n<< /Size "+(maxObj+1)+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n");
+ return new Blob(chunks,{type:"application/pdf"})}
+function pdfSaveFile(blob,name){
+ var u=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=u;a.download=name;document.body.appendChild(a);a.click();
+ setTimeout(function(){try{a.remove();URL.revokeObjectURL(u)}catch(e){}},60000)}
+function pdfShare(blob,name){
+ var f=null;try{f=new File([blob],name,{type:"application/pdf"})}catch(e){}
+ if(f&&navigator.canShare&&navigator.canShare({files:[f]})){
+  navigator.share({files:[f],title:name}).then(function(){toast("اتفتحت المشاركة — اختار واتساب ✅")})
+   .catch(function(e){if(e&&e.name==="AbortError"){toast("اتلغت المشاركة")}else{pdfSaveFile(blob,name);toast("المشاركة مش متاحة — الملف نزل على التليفون، ابعته من واتساب 📎")}});
+  return}
+ pdfSaveFile(blob,name);
+ toast("المشاركة مش متاحة هنا — الملف نزل على التليفون، ابعته من واتساب 📎")}
+function pdfShop(){return (S.settings&&S.settings.shop)||"فاتورة"}
+function pdfPh(p){var w=egMobile(p);return w?("\u2066+"+w+"\u2069"):String(p==null?"":p)}
+
+function pdfInvHead(doc){
+ pdfBand(doc,doc.y+12,46,"#eef3f7");
+ pdfT(doc,"الصنف",21,1,"#3c627f","right",PDF_W-PDF_M-12,doc.y+12);
+ pdfT(doc,"الكمية",21,1,"#3c627f","center",690,doc.y+12);
+ pdfT(doc,"سعر الوحدة",21,1,"#3c627f","center",470,doc.y+12);
+ pdfT(doc,"الإجمالي",21,1,"#3c627f","left",PDF_M+12,doc.y+12);
+ doc.y+=54}
+function pdfInvoiceDoc(s){
+ var c=s.cid?cust(s.cid):null;
+ var doc={shop:pdfShop(),title:"فاتورة رقم "+s.id,
+  sub:timeStr(s.ts)+(c?"  ·  العميل: "+c.name+(c.phone?"  ·  "+pdfPh(c.phone):""):"  ·  نقدي"),pages:[],cur:null,y:0};
+ doc.head=pdfInvHead;
+ pdfPage(doc,true);pdfInvHead(doc);
+ (s.lines||[]).forEach(function(l){
+  pdfNeed(doc,50);
+  var nm=l.name+(l.opt?" — "+l.opt:"");
+  pdfT(doc,pdfFit(doc,nm,22,0,660),22,0,"#1a1f24","right",PDF_W-PDF_M,doc.y);
+  pdfT(doc,fmt(l.qty),22,0,"#1a1f24","center",690,doc.y);
+  pdfT(doc,fmt(l.price),22,0,"#1a1f24","center",470,doc.y);
+  pdfT(doc,fmt(r2(lt(l))),22,1,"#1a1f24","left",PDF_M,doc.y);
+  doc.y+=46;pdfHr(doc,doc.y-12,"#eef1f4")});
+ doc.y+=10;pdfHr(doc,doc.y,"#c9d4de");doc.y+=40;
+ var tot=r2(saleTotal(s));
+ pdfT(doc,"إجمالي الفاتورة",27,1,"#12202e","right",PDF_W-PDF_M,doc.y);
+ pdfT(doc,money(tot),27,1,"#12202e","left",PDF_M,doc.y);doc.y+=44;
+ if(+s.paid){pdfT(doc,"المدفوع",22,0,"#3b4a58","right",PDF_W-PDF_M,doc.y);
+  pdfT(doc,money(s.paid),22,0,"#3b4a58","left",PDF_M,doc.y);doc.y+=38}
+ var rest=r2(tot-(+s.paid||0));
+ if(rest>0){pdfT(doc,"الباقي آجل",22,1,"#a2700a","right",PDF_W-PDF_M,doc.y);
+  pdfT(doc,money(rest),22,1,"#a2700a","left",PDF_M,doc.y);doc.y+=38}
+ doc.y+=6;pdfT(doc,"شكرًا لتعاملكم معنا",20,0,"#5b6b7d","right",PDF_W-PDF_M,doc.y);
+ return doc}
+function invPdfShare(sid){
+ var s=S.sales.find(function(x){return x.id===sid});if(!s){toast("الفاتورة مش موجودة");return}
+ toast("بجهز ملف الفاتورة…");
+ setTimeout(function(){
+  try{var b=pdfBlob(pdfInvoiceDoc(s));pdfShare(b,"فاتورة-"+s.id+".pdf")}
+  catch(e){toast("مش عرفت أجهز الملف")}
+ },80)}
+
+function pdfStmtHead(doc){
+ pdfBand(doc,doc.y+12,46,"#eef3f7");
+ pdfT(doc,"التاريخ",20,1,"#3c627f","right",PDF_W-PDF_M-12,doc.y+12);
+ pdfT(doc,"البيان",20,1,"#3c627f","right",980,doc.y+12);
+ pdfT(doc,"عليه",20,1,"#3c627f","center",430,doc.y+12);
+ pdfT(doc,"له",20,1,"#3c627f","center",275,doc.y+12);
+ pdfT(doc,"الرصيد",20,1,"#3c627f","left",PDF_M+12,doc.y+12);
+ doc.y+=54}
+function stmtRows(cid){
+ var c=cust(cid),ev=[];
+ S.sales.forEach(function(s){if(s.cid===cid)ev.push({ts:s.ts,k:"s",o:s})});
+ (S.payments||[]).forEach(function(p){if(p.cid===cid)ev.push({ts:p.ts,k:"p",o:p})});
+ A("charges").forEach(function(x){if(x.cid===cid)ev.push({ts:x.ts,k:"c",o:x})});
+ RETS().forEach(function(r){if(r.cid===cid)ev.push({ts:r.ts,k:"r",o:r})});
+ ev.sort(function(a,b){return a.ts-b.ts});
+ var bal=r2((c&&c.old)||0),rows=[];
+ if(c&&c.old)rows.push({ts:null,txt:"حساب قديم",deb:r2(c.old),cre:0,bal:bal});
+ ev.forEach(function(e){
+  if(e.k==="s"){var amt=r2(saleTotal(e.o));bal=r2(bal+amt);
+   rows.push({ts:e.ts,txt:"فاتورة رقم "+e.o.id,deb:amt,cre:0,bal:bal});
+   if(+e.o.paid){bal=r2(bal-e.o.paid);rows.push({ts:e.ts,txt:"دفعة مع فاتورة "+e.o.id,deb:0,cre:r2(e.o.paid),bal:bal})}}
+  else if(e.k==="p"){bal=r2(bal-e.o.amount);rows.push({ts:e.ts,txt:"دفعة"+(e.o.note?" — "+e.o.note:""),deb:0,cre:r2(e.o.amount),bal:bal})}
+  else if(e.k==="c"){bal=r2(bal+e.o.amount);rows.push({ts:e.ts,txt:"مبلغ على الحساب"+(e.o.note?" — "+e.o.note:""),deb:r2(e.o.amount),cre:0,bal:bal})}
+  else if(e.k==="r"){var ra=retAmt(e.o);bal=r2(bal-ra);rows.push({ts:e.ts,txt:"مرتجع فاتورة "+(e.o.sid||""),deb:0,cre:ra,bal:bal})}
+ });
+ return rows}
+function pdfStatementDoc(cid){
+ var c=cust(cid);if(!c)return null;
+ var doc={shop:pdfShop(),title:"كشف حساب",
+  sub:c.name+(c.phone?"  ·  "+pdfPh(c.phone):"")+"  ·  حتى "+dayKey(Date.now()),pages:[],cur:null,y:0};
+ doc.head=pdfStmtHead;
+ pdfPage(doc,true);pdfStmtHead(doc);
+ var rows=stmtRows(cid);
+ rows.forEach(function(r){
+  pdfNeed(doc,44);
+  pdfT(doc,r.ts?dayKey(r.ts):"—",19,0,"#3b4a58","right",PDF_W-PDF_M,doc.y);
+  pdfT(doc,pdfFit(doc,r.txt,19,0,470),19,0,"#1a1f24","right",980,doc.y);
+  pdfT(doc,r.deb?fmt(r.deb):"",19,0,"#a23","center",430,doc.y);
+  pdfT(doc,r.cre?fmt(r.cre):"",19,0,"#1b8a4b","center",275,doc.y);
+  pdfT(doc,fmt(r.bal),19,1,"#12202e","left",PDF_M,doc.y);
+  doc.y+=42;pdfHr(doc,doc.y-11,"#eef1f4")});
+ doc.y+=10;pdfHr(doc,doc.y,"#c9d4de");doc.y+=42;
+ var b=r2(owed(cid));
+ pdfT(doc,b>0?"المطلوب منه":(b<0?"له عندنا":"الحساب خالص"),27,1,"#12202e","right",PDF_W-PDF_M,doc.y);
+ pdfT(doc,b?money(Math.abs(b)):"0 ج.م",27,1,b>0?"#a23":"#1b8a4b","left",PDF_M,doc.y);
+ return doc}
+function stmtPdfShare(cid){
+ var c=cust(cid);if(!c){toast("العميل مش موجود");return}
+ toast("بجهز كشف الحساب…");
+ setTimeout(function(){
+  try{var d=pdfStatementDoc(cid);if(!d)return;var b=pdfBlob(d);
+   var nm=String(c.name||"عميل").replace(/[\\\/:*?"<>|]/g," ").trim();
+   pdfShare(b,"كشف-حساب-"+nm+".pdf")}
+  catch(e){toast("مش عرفت أجهز الملف")}
+ },80)}
 function printSale(){document.body.classList.add("printing");try{window.print()}catch(e){toast("الطباعة مش متاحة هنا")}setTimeout(function(){document.body.classList.remove("printing")},800)}
 try{window.addEventListener("beforeprint",function(){if(document.getElementById("modal"))document.body.classList.add("printing")});window.addEventListener("afterprint",function(){document.body.classList.remove("printing")})}catch(e){}
 function salePhotoHtml(s){
@@ -778,8 +985,9 @@ function saleModal(sid){var s=S.sales.find(function(x){return x.id===sid});if(!s
  if(rrs.length)h+='<div class="s" style="margin-top:6px">↩️ رجع من الفاتورة دي: '+rrs.length+' مرتجع · '+money(retSum(rrs))+'</div>';
  h+='<button class="btn" style="background:#c98a00" onclick="retOpen('+s.id+')">↩️ مرتجع من الفاتورة</button>';
  h+='<button class="btn" style="background:#5b6b7d" onclick="editSaleOpen('+s.id+')">✏️ تعديل الفاتورة</button>';
- var _ph=c&&c.phone?c.phone.replace(/\D/g,""):"";if(_ph.indexOf("0")===0)_ph="2"+_ph;
- h+='<a class="btn" style="display:block;text-align:center;text-decoration:none;background:#25a244;color:#fff;font-weight:700" href="https://wa.me/'+_ph+'?text='+encodeURIComponent(receiptText(s))+'" target="_blank">📤 إرسال الفاتورة واتساب</a>';
+ var _ph=c&&c.phone?waLink(c.phone):"";
+ h+='<button class="btn green" onclick="invPdfShare('+s.id+')">📄 مشاركة الفاتورة PDF (واتساب)</button>';
+ h+='<a class="btn" style="display:block;text-align:center;text-decoration:none;background:#5b6b7d;color:#fff;font-weight:700" href="https://wa.me/'+_ph+'?text='+encodeURIComponent(receiptText(s))+'" target="_blank">📤 إرسال كنص واتساب</a>';
  h+='<button class="btn" style="background:#5b6b7d" onclick="printSale()">🖨️ طباعة الفاتورة</button>';
  h+='<div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إغلاق</button><div style="height:8px"></div><button class="btn red" onclick="delSale('+s.id+')">إلغاء الفاتورة (الكميات ترجع للمخزن)</button>';
  openModal(h)}
@@ -1196,10 +1404,34 @@ function undoMerge(){var u=S.mergeUndo;if(!u)return;if(!confirm("ترجع الأ
 /* ---------- العملاء ---------- */
 function custHadCredit(cid){var cc=cust(cid);if(cc&&cc.old)return true;if(S.payments.some(function(p){return p.cid===cid}))return true;if(A("charges").some(function(x){return x.cid===cid}))return true;return S.sales.some(function(x){return x.cid===cid&&saleTotal(x)-x.paid>0.005})}
 function custSettled(c){return owed(c.id)===0&&custHadCredit(c.id)}
-function custRow(c){var o=owed(c.id);return '<div class="item tap" onclick="custDetail('+c.id+')"><div><div class="n">'+esc(c.name)+'</div><div class="s">إجمالي مشترياته: '+fmt(custBought(c.id))+(c.phone?' · '+esc(c.phone):'')+'</div></div><div style="text-align:left">'+(o>0?'<span class="tag red">عليه '+fmt(o)+'</span>':(o<0?'<span class="tag">له '+fmt(-o)+'</span>':'<span class="tag grn">خالص</span>'))+'</div></div>'}
+function phoneConvPlan(){var chg=[],same=[],bad=[],tot=0;
+ S.customers.forEach(function(c){var raw=String(c.phone==null?"":c.phone).trim();if(!raw)return;tot++;var w=egMobile(raw);
+  if(!w){bad.push({c:c,old:raw});return}
+  if(raw===w||raw==="+"+w)same.push({c:c,old:raw});else chg.push({c:c,old:raw,nu:w})});
+ return {chg:chg,same:same,bad:bad,tot:tot}}
+function phoneConvSummary(p){var h="";
+ if(p.same.length)h+='<div class="s">✔️ '+p.same.length+' رقم بالفعل بالصيغة الدولية، مش هيتغير.</div>';
+ if(p.bad.length)h+='<div class="s" style="color:#a23">⚠️ '+p.bad.length+' رقم مش موبايل مصري صالح، هيتساب زي ما هو: '+p.bad.slice(0,6).map(function(x){return esc(x.c.name)+' ('+esc(x.old)+')'}).join('، ')+(p.bad.length>6?' وغيرهم':'')+'</div>';
+ return h?'<div class="item" style="display:block">'+h+'</div>':""}
+function phoneConvOpen(){var p=phoneConvPlan();
+ if(!p.chg.length){openModal('<h3>🌍 أرقام العملاء</h3><div class="s">مفيش رقم محتاج تحويل.</div><div style="height:8px"></div>'+phoneConvSummary(p)+'<button class="btn gray" onclick="closeModal()">إغلاق</button>');return}
+ var h='<h3>🌍 تحويل أرقام العملاء للصيغة الدولية</h3><div class="rec">هيتغير <b>'+p.chg.length+'</b> رقم من '+p.tot+' رقم عندهم تليفون. الرقم يتحول لـ <b>+20</b> وبعده الرقم من غير الصفر اللي في الأول، عشان الواتساب يفتح المحادثة صح.</div><div style="height:8px"></div>';
+ h+='<div class="item" style="display:block"><div class="s" style="margin-bottom:4px">أمثلة:</div>'+p.chg.slice(0,8).map(function(x){return '<div style="font-size:14px;margin:3px 0"><b>'+esc(x.c.name)+'</b>: من <span style="text-decoration:line-through;color:#8a94a0">\u2066'+esc(x.old)+'\u2069</span> إلى <b style="color:#1b8a4b">\u2066+'+x.nu+'\u2069</b></div>'}).join('')+(p.chg.length>8?'<div class="s">و'+(p.chg.length-8)+' كمان</div>':'')+'</div>';
+ h+=phoneConvSummary(p);
+ h+='<button class="btn green" onclick="phoneConvApply()">تحويل '+p.chg.length+' رقم</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>';
+ openModal(h)}
+function phoneConvApply(){var p=phoneConvPlan();if(!p.chg.length){closeModal();return}
+ var map=p.chg.map(function(x){return [x.c.id,x.old]});
+ if(!commit(function(){p.chg.forEach(function(x){x.c.phone="+"+x.nu});S.undoPhone={ts:Date.now(),map:map}}))return;
+ closeModal();render();
+ openModal('<h3>✅ تم التحويل</h3><div class="s">اتحول '+p.chg.length+' رقم للصيغة الدولية (+20). تقدر ترجعهم زي ما كانوا من زرار «↩️ رجّع أرقام العملاء زي ما كانت» في العملاء.</div><div style="height:10px"></div><button class="btn gray" onclick="closeModal()">تمام</button>')}
+function phoneConvUndo(){var u=S.undoPhone;if(!u)return;
+ if(!commit(function(){u.map.forEach(function(r){var c=cust(r[0]);if(c)c.phone=r[1]});delete S.undoPhone}))return;
+ render();toast("رجعت الأرقام زي ما كانت")}
+function custRow(c){var o=owed(c.id);return '<div class="item tap" onclick="custDetail('+c.id+')"><div><div class="n">'+esc(c.name)+'</div><div class="s">إجمالي مشترياته: '+fmt(custBought(c.id))+(c.phone?' · '+esc(phDisp(c.phone)):'')+'</div></div><div style="text-align:left">'+(o>0?'<span class="tag red">عليه '+fmt(o)+'</span>':(o<0?'<span class="tag">له '+fmt(-o)+'</span>':'<span class="tag grn">خالص</span>'))+'</div></div>'}
 var custSetOpen=false;
 function custListHtml(){var cq=nzc(custQ),cqd=cq.replace(/\D/g,""),shown=0;var h="";
- var list=S.customers.slice().sort(function(a,b){return owed(b.id)-owed(a.id)}).filter(function(c){if(!cq)return true;if(nzc(c.name).indexOf(cq)>-1)return true;if(cqd&&String(c.phone||"").replace(/\D/g,"").indexOf(cqd)>-1)return true;return false});
+ var list=S.customers.slice().sort(function(a,b){return owed(b.id)-owed(a.id)}).filter(function(c){if(!cq)return true;if(nzc(c.name).indexOf(cq)>-1)return true;if(cqd&&phMatch(c.phone,custQ))return true;return false});
  var open=[],done=[];list.forEach(function(c){(custSettled(c)?done:open).push(c)});
  open.forEach(function(c){shown++;h+=custRow(c)});
  shown+=done.length;
@@ -1211,6 +1443,8 @@ var custT=0;
 function custSearch(v){custQ=v;clearTimeout(custT);custT=setTimeout(function(){var el=document.getElementById("cust_list");if(el)el.innerHTML=custListHtml()},90)}
 function vCust(){
  var h='<button class="btn" onclick="addCustomer(false)">+ إضافة عميل</button><div style="height:8px"></div>';
+ var _pc=phoneConvPlan();h+='<button class="btn" style="background:#3c627f" onclick="phoneConvOpen()">🌍 أرقام العملاء للصيغة الدولية (+20)'+(_pc.chg.length?' · '+_pc.chg.length+' محتاج تحويل':'')+'</button><div style="height:8px"></div>';
+ if(S.undoPhone)h+='<div class="card" style="background:#eef6ff;border:2px solid #3c627f"><b>↩️ رجّع أرقام العملاء زي ما كانت</b><div class="s">آخر تحويل حصل '+timeStr(S.undoPhone.ts)+' وغيّر '+S.undoPhone.map.length+' رقم.</div><button class="btn" onclick="phoneConvUndo()">رجّع زي ما كانت</button></div>';
  undoPrune();var uc=S.undoCust||[];
  if(uc.length)h+='<div class="card" style="background:#eef6ff;border:2px solid #3c627f">'+uc.map(function(x,ix){return '<div style="margin-bottom:6px"><b>🗑️ اتحذف: '+esc(x.name)+'</b><button class="btn" onclick="undoDelCust('+ix+')">↩️ رجّع العميل</button></div>'}).join('')+'<div class="s">التراجع بيرجّع حسابه وبضاعته زي ما كانت، والمخزن ينزل تاني.</div></div>';
  var debt=0;S.customers.forEach(function(c){var o=owed(c.id);if(o>0)debt+=o});
@@ -1224,10 +1458,12 @@ function pickContact(){if(!(navigator.contacts&&navigator.contacts.select)){toas
   if(n&&ni)ni.value=n;if(t&&pi)pi.value=t;toast("اتجاب من جهات الاتصال - عدّل لو محتاج")}).catch(function(){toast("مفيش إذن لجهات الاتصال - اكتب الرقم بإيدك")})}
  catch(e){toast("مش متاح هنا - اكتب الرقم بإيدك")}}
 function addCustomer(fromPos){pendPhoto=null;openModal('<h3>عميل جديد</h3><button class="btn" style="background:#5b6b7d;margin-bottom:10px" onclick="pickContact()">📱 جيب الاسم والرقم من جهات الاتصال</button><label>الاسم</label><input id="c_name"><label>رقم التليفون (اختياري)</label><input id="c_ph" inputmode="tel"><label>حساب قديم (اختياري)</label><input id="c_old" inputmode="decimal" placeholder="المبلغ اللي عليه من قبل"><label>ملاحظات (اختياري)</label><textarea id="c_note" rows="2" style="width:100%"></textarea>'+photoField()+'<button class="btn green" onclick="saveCust('+(fromPos?1:0)+')">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>')}
-function saveCust(fp){var n=document.getElementById("c_name").value.trim();if(!n){toast("اكتب اسم العميل");return}var c={name:n,phone:document.getElementById("c_ph").value.trim()};var ob=r2(num(document.getElementById("c_old").value));if(ob)c.old=ob;var nt=document.getElementById("c_note").value.trim();if(nt)c.note=nt;if(pendPhoto)c.photo=pendPhoto;if(!commit(function(){c.id=id();S.customers.push(c)}))return;if(fp)cartCust=String(c.id);closeModal();render()}
+function saveCust(fp){var n=document.getElementById("c_name").value.trim();if(!n){toast("اكتب اسم العميل");return}var c={name:n,phone:phStore(document.getElementById("c_ph").value)};var ob=r2(num(document.getElementById("c_old").value));if(ob)c.old=ob;var nt=document.getElementById("c_note").value.trim();if(nt)c.note=nt;if(pendPhoto)c.photo=pendPhoto;if(!commit(function(){c.id=id();S.customers.push(c)}))return;if(fp)cartCust=String(c.id);closeModal();render()}
 function custDetail(cid){var c=cust(cid);var o=owed(cid);
  var ev=[];S.sales.filter(function(s){return s.cid===cid}).forEach(function(s){ev.push({ts:s.ts,t:"s",s:s})});S.payments.filter(function(p){return p.cid===cid}).forEach(function(p){ev.push({ts:p.ts,t:"p",p:p})});A("charges").filter(function(x){return x.cid===cid}).forEach(function(x){ev.push({ts:x.ts,t:"c",c:x})});RETS().filter(function(r){return r.cid===cid}).forEach(function(r){ev.push({ts:r.ts,t:"r",r:r})});ev.sort(function(a,b){return b.ts-a.ts});
  var h='<h3>'+esc(c.name)+'</h3><div class="stats"><div class="stat"><span>إجمالي المشتريات</span><b>'+fmt(custBought(cid))+'</b></div><div class="stat '+(o>0?"r":"g")+'"><span>'+(o<0?"له عندنا":"المطلوب منه")+'</span><b>'+fmt(Math.abs(o))+'</b></div></div>';
+ if(c.phone)h+='<div class="item"><div><div class="n" style="direction:ltr;text-align:right">📞 '+esc(phDisp(c.phone))+'</div></div>'+(telNum(c.phone)?'<a class="btn" style="text-decoration:none;padding:9px 16px;background:#3c627f" href="tel:'+esc(telNum(c.phone))+'">اتصال</a>':'')+'</div>';
+ h+='<button class="btn" style="background:#3c627f" onclick="stmtPdfShare('+cid+')">📄 كشف حساب PDF (واتساب)</button>';
  h+='<div class="item"><div><div class="n">حساب قديم: '+(c.old?fmt(c.old)+' ج.م':'لا يوجد')+'</div>'+(c.note?'<div class="s">'+esc(c.note)+'</div>':'')+(c.photo?'<img src="'+c.photo+'" onclick="viewPhoto('+cid+')" style="width:90px;border-radius:8px;margin-top:6px;display:block">':'')+'</div><button class="sm" onclick="editOld('+cid+')">تعديل</button></div>'+
  '<button class="btn" style="background:#c98a00" onclick="ccOpen('+cid+')">🧾 بضاعة على الحساب (تنزل من المخزن)</button><div style="height:8px"></div>'+
  '<div class="row"><button class="btn" style="background:#7d8794" onclick="chargeModal('+cid+')">➕ مبلغ من غير مخزن</button><button class="btn green" onclick="payModal('+cid+')">💵 سدّد</button></div><div style="height:10px"></div><h3>الحركات</h3>';
@@ -1236,7 +1472,7 @@ function custDetail(cid){var c=cust(cid);var o=owed(cid);
   else if(e.t==="c")h+='<div class="item"><div><div class="n" style="color:#a2700a">مبلغ على الحساب</div><div class="s">'+timeStr(e.c.ts)+(e.c.note?' · '+esc(e.c.note):'')+'</div></div><div><b>'+fmt(e.c.amount)+'</b> <button class="sm" onclick="entryDate(\'c\','+e.c.id+','+cid+')">📅</button> <button class="sm red" onclick="delCharge('+e.c.id+','+cid+')">حذف</button></div></div>';
   else if(e.t==="r")h+='<div class="item tap" onclick="retDetail('+e.r.id+')"><div><div class="n" style="color:#a2700a">↩️ مرتجع '+dayKey(e.r.ts)+'</div><div class="s">'+e.r.lines.map(function(l){return esc(l.name)+" ×"+l.qty}).join("، ")+(e.r.reason?" · "+esc(e.r.reason):"")+'</div></div><div style="text-align:left"><b>−'+fmt(retAmt(e.r))+'</b>'+(e.r.credit>0?'<div class="s">من الحساب</div>':'')+'</div></div>';
   else h+='<div class="item"><div><div class="n" style="color:#1b8a4b">دفعة</div><div class="s">'+timeStr(e.p.ts)+(e.p.note?' · '+esc(e.p.note):'')+'</div></div><div><b>'+fmt(e.p.amount)+'</b> <button class="sm" onclick="entryDate(\'p\','+e.p.id+','+cid+')">📅</button> <button class="sm red" onclick="delPay('+e.p.id+','+cid+')">حذف</button></div></div>'});
- h+='<div style="height:10px"></div>'+(c.phone?'<a class="btn" style="display:block;text-align:center;text-decoration:none;background:#25a244;border-radius:10px;padding:12px;color:#fff;font-weight:700;margin-bottom:8px" target="_blank" href="https://wa.me/'+(c.phone.replace(/\D/g,"").replace(/^0/,"2"))+'?text='+encodeURIComponent("أهلا "+c.name+"، المطلوب منكم عندنا: "+fmt(o)+" ج.م")+'">تذكير بالمبلغ واتساب</a>':'')+
+ h+='<div style="height:10px"></div>'+(c.phone?'<a class="btn" style="display:block;text-align:center;text-decoration:none;background:#25a244;border-radius:10px;padding:12px;color:#fff;font-weight:700;margin-bottom:8px" target="_blank" href="https://wa.me/'+waLink(c.phone)+'?text='+encodeURIComponent("أهلا "+c.name+"، المطلوب منكم عندنا: "+fmt(o)+" ج.م")+'">تذكير بالمبلغ واتساب</a>':'')+
  '<button class="btn gray" onclick="closeModal()">إغلاق</button><div style="height:8px"></div><button class="btn red" onclick="delCustOpen('+cid+')">🗑️ حذف العميل</button>';
  openModal(h)}
 
