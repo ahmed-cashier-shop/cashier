@@ -88,12 +88,12 @@ th{background:#eef2f5;padding:8px 6px;border-bottom:1px solid #cfd8e0}
 </style>
 </head>
 <body>
-<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v71</small></header>
+<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v72</small></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
 "use strict";
-var APPVER="v71";
+var APPVER="v72";
 var KEY="cashier_v1";var LOADWARN="";
 var S=load();
 var tab="home";
@@ -894,13 +894,19 @@ function stmtRows(cid){
  if(c&&c.old)rows.push({ts:null,txt:"حساب قديم",deb:r2(c.old),cre:0,bal:bal});
  ev.forEach(function(e){
   if(e.k==="s"){var amt=r2(saleTotal(e.o));bal=r2(bal+amt);
-   rows.push({ts:e.ts,txt:"فاتورة رقم "+e.o.id,deb:amt,cre:0,bal:bal});
+   rows.push({ts:e.ts,txt:"فاتورة رقم "+e.o.id,deb:amt,cre:0,bal:bal,lines:stmtLines(e.o)});
    if(+e.o.paid){bal=r2(bal-e.o.paid);rows.push({ts:e.ts,txt:"دفعة مع فاتورة "+e.o.id,deb:0,cre:r2(e.o.paid),bal:bal})}}
   else if(e.k==="p"){bal=r2(bal-e.o.amount);rows.push({ts:e.ts,txt:"دفعة"+(e.o.note?" — "+e.o.note:""),deb:0,cre:r2(e.o.amount),bal:bal})}
   else if(e.k==="c"){bal=r2(bal+e.o.amount);rows.push({ts:e.ts,txt:"مبلغ على الحساب"+(e.o.note?" — "+e.o.note:""),deb:r2(e.o.amount),cre:0,bal:bal})}
-  else if(e.k==="r"){var ra=retAmt(e.o);bal=r2(bal-ra);rows.push({ts:e.ts,txt:"مرتجع فاتورة "+(e.o.sid||""),deb:0,cre:ra,bal:bal})}
+  else if(e.k==="r"){var ra=r2(+e.o.credit||0);bal=r2(bal-ra);
+   rows.push({ts:e.ts,txt:"مرتجع فاتورة "+(e.o.sid||"")+(ra?"":" (كاش)"),deb:0,cre:ra,bal:bal,lines:(e.o.lines||[]).map(function(l){return {name:l.name||"",qty:l.qty,price:l.price,tot:r2((+l.qty||0)*(+l.price||0))}})})}
  });
  return rows}
+function stmtLines(s){
+ return (s&&s.lines?s.lines:[]).map(function(l){
+  return {name:(l.name||"")+(l.opt?" — "+l.opt:""),qty:l.qty,price:l.price,tot:r2(lt(l))}})}
+function pdfFitsPage(doc,h){return h<=(PDF_H-2*PDF_M-60-140)}
+function pdfKeep(doc,h){if(doc.y+h<=PDF_H-PDF_M-60)return;pdfPage(doc,false);if(doc.head)doc.head(doc)}
 function pdfStatementDoc(cid){
  var c=cust(cid);if(!c)return null;
  var doc={shop:pdfShop(),title:"كشف حساب",
@@ -909,13 +915,23 @@ function pdfStatementDoc(cid){
  pdfPage(doc,true);pdfStmtHead(doc);
  var rows=stmtRows(cid);
  rows.forEach(function(r){
+  var nl=(r.lines&&r.lines.length)?r.lines.length:0;
+  if(nl&&pdfFitsPage(doc,42+nl*30))pdfKeep(doc,42+nl*30);
   pdfNeed(doc,44);
   pdfT(doc,r.ts?dayKey(r.ts):"—",19,0,"#3b4a58","right",PDF_W-PDF_M,doc.y);
   pdfT(doc,pdfFit(doc,r.txt,19,0,470),19,0,"#1a1f24","right",980,doc.y);
   pdfT(doc,r.deb?fmt(r.deb):"",19,0,"#a23","center",430,doc.y);
   pdfT(doc,r.cre?fmt(r.cre):"",19,0,"#1b8a4b","center",275,doc.y);
   pdfT(doc,fmt(r.bal),19,1,"#12202e","left",PDF_M,doc.y);
-  doc.y+=42;pdfHr(doc,doc.y-11,"#eef1f4")});
+  doc.y+=42;
+  if(nl){r.lines.forEach(function(l){
+   pdfNeed(doc,30);
+   var nums="\u2066"+fmt(l.qty)+" × "+fmt(l.price)+" = "+fmt(l.tot)+"\u2069";
+   var t="• "+String(l.name||"")+" · "+nums;
+   pdfT(doc,pdfFit(doc,t,17,0,520),17,0,"#5b6b7d","right",940,doc.y);
+   doc.y+=29});
+   doc.y+=4}
+  pdfHr(doc,doc.y-11,"#eef1f4")});
  doc.y+=10;pdfHr(doc,doc.y,"#c9d4de");doc.y+=42;
  var b=r2(owed(cid));
  pdfT(doc,b>0?"المطلوب منه":(b<0?"له عندنا":"الحساب خالص"),27,1,"#12202e","right",PDF_W-PDF_M,doc.y);
