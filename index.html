@@ -88,12 +88,12 @@ th{background:#eef2f5;padding:8px 6px;border-bottom:1px solid #cfd8e0}
 </style>
 </head>
 <body>
-<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v73</small></header>
+<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v74</small></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
 "use strict";
-var APPVER="v73";
+var APPVER="v74";
 var KEY="cashier_v1";var LOADWARN="";
 var S=load();
 var tab="home";
@@ -1488,10 +1488,26 @@ function pickContact(){if(!(navigator.contacts&&navigator.contacts.select)){toas
  catch(e){toast("مش متاح هنا - اكتب الرقم بإيدك")}}
 function addCustomer(fromPos){pendPhoto=null;openModal('<h3>عميل جديد</h3><button class="btn" style="background:#5b6b7d;margin-bottom:10px" onclick="pickContact()">📱 جيب الاسم والرقم من جهات الاتصال</button><label>الاسم</label><input id="c_name"><label>رقم التليفون (اختياري)</label><input id="c_ph" inputmode="tel" dir="ltr" style="text-align:right"><label>حساب قديم (اختياري)</label><input id="c_old" inputmode="decimal" placeholder="المبلغ اللي عليه من قبل"><label>ملاحظات (اختياري)</label><textarea id="c_note" rows="2" style="width:100%"></textarea>'+photoField()+'<button class="btn green" onclick="saveCust('+(fromPos?1:0)+')">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>')}
 function saveCust(fp){var n=document.getElementById("c_name").value.trim();if(!n){toast("اكتب اسم العميل");return}var c={name:n,phone:phStore(document.getElementById("c_ph").value)};var ob=r2(num(document.getElementById("c_old").value));if(ob)c.old=ob;var nt=document.getElementById("c_note").value.trim();if(nt)c.note=nt;if(pendPhoto)c.photo=pendPhoto;if(!commit(function(){c.id=id();S.customers.push(c)}))return;if(fp)cartCust=String(c.id);closeModal();render()}
+function vcfText(c){
+ var nm=String((c&&c.name)||"").replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/[\r\n]+/g," ").trim();
+ var tel=egMobile(c&&c.phone);if(!tel||!nm)return "";
+ return "BEGIN:VCARD\r\nVERSION:3.0\r\nN:;"+nm+";;;\r\nFN:"+nm+"\r\nTEL;TYPE=CELL:+"+tel+"\r\nEND:VCARD\r\n"}
+function saveContact(cid){
+ var c=cust(cid);if(!c)return;
+ var v=vcfText(c);
+ if(!v){toast("مفيش رقم موبايل صالح نحفظه كجهة اتصال");return}
+ var fn=String(c.name||"contact").replace(/[\\\/:*?"<>|]/g," ").replace(/\s+/g," ").trim()||"contact";
+ try{pdfSaveFile(new Blob([v],{type:"text/vcard;charset=utf-8"}),fn+".vcf")}
+ catch(e){toast("مش عرفت أجهز جهة الاتصال");return}
+ openModal('<h3>📇 جهة الاتصال جاهزة</h3><div class="item" style="display:block"><div class="n">'+esc(c.name)+'</div><div class="s">'+esc(phDisp(c.phone))+'</div></div>'+
+  '<div class="s">الملف نزل على التليفون باسم «'+esc(fn)+'.vcf». افتحه من الإشعار أو من «التنزيلات»، وهيفتح شاشة «إضافة جهة اتصال» بالاسم والرقم — دوس «حفظ».</div><div style="height:8px"></div>'+
+  '<div class="s">بعد كده، لما تختار العميل في واتساب هتلاقي اسمه زي ما هو مكتوب هنا.</div>'+
+  '<button class="btn gray" onclick="closeModal()">تمام</button>')}
 function custDetail(cid){var c=cust(cid);var o=owed(cid);
  var ev=[];S.sales.filter(function(s){return s.cid===cid}).forEach(function(s){ev.push({ts:s.ts,t:"s",s:s})});S.payments.filter(function(p){return p.cid===cid}).forEach(function(p){ev.push({ts:p.ts,t:"p",p:p})});A("charges").filter(function(x){return x.cid===cid}).forEach(function(x){ev.push({ts:x.ts,t:"c",c:x})});RETS().filter(function(r){return r.cid===cid}).forEach(function(r){ev.push({ts:r.ts,t:"r",r:r})});ev.sort(function(a,b){return b.ts-a.ts});
  var h='<h3>'+esc(c.name)+'</h3><div class="stats"><div class="stat"><span>إجمالي المشتريات</span><b>'+fmt(custBought(cid))+'</b></div><div class="stat '+(o>0?"r":"g")+'"><span>'+(o<0?"له عندنا":"المطلوب منه")+'</span><b>'+fmt(Math.abs(o))+'</b></div></div>';
  if(c.phone)h+='<div class="item"><div><div class="n" style="direction:ltr;text-align:right">📞 '+esc(phDisp(c.phone))+'</div></div>'+(telNum(c.phone)?'<a class="btn" style="text-decoration:none;padding:9px 16px;background:#3c627f" href="tel:'+esc(telNum(c.phone))+'">اتصال</a>':'')+'</div>';
+ h+=egMobile(c.phone)?('<button class="btn" style="background:#5b6b7d" onclick="saveContact('+cid+')">📇 حفظ العميل في جهات الاتصال</button>'):'<div class="s" style="margin:4px 0 8px">📇 مفيش رقم موبايل صالح نحفظه كجهة اتصال — عدّل الرقم من «تعديل»</div>';
  h+='<button class="btn" style="background:#3c627f" onclick="stmtPdfShare('+cid+')">📄 كشف الحساب PDF على واتساب</button>';
  h+='<div class="item"><div><div class="n">حساب قديم: '+(c.old?fmt(c.old)+' ج.م':'لا يوجد')+'</div>'+(c.note?'<div class="s">'+esc(c.note)+'</div>':'')+(c.photo?'<img src="'+c.photo+'" onclick="viewPhoto('+cid+')" style="width:90px;border-radius:8px;margin-top:6px;display:block">':'')+'</div><button class="sm" onclick="editOld('+cid+')">تعديل</button></div>'+
  '<button class="btn" style="background:#c98a00" onclick="ccOpen('+cid+')">🧾 بضاعة على الحساب (تنزل من المخزن)</button><div style="height:8px"></div>'+
