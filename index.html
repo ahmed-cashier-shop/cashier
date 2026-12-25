@@ -88,12 +88,12 @@ th{background:#eef2f5;padding:8px 6px;border-bottom:1px solid #cfd8e0}
 </style>
 </head>
 <body>
-<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v70</small></header>
+<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v71</small></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
 "use strict";
-var APPVER="v70";
+var APPVER="v71";
 var KEY="cashier_v1";var LOADWARN="";
 var S=load();
 var tab="home";
@@ -1457,7 +1457,7 @@ function pickContact(){if(!(navigator.contacts&&navigator.contacts.select)){toas
   var ni=document.getElementById("c_name"),pi=document.getElementById("c_ph");
   if(n&&ni)ni.value=n;if(t&&pi)pi.value=t;toast("اتجاب من جهات الاتصال - عدّل لو محتاج")}).catch(function(){toast("مفيش إذن لجهات الاتصال - اكتب الرقم بإيدك")})}
  catch(e){toast("مش متاح هنا - اكتب الرقم بإيدك")}}
-function addCustomer(fromPos){pendPhoto=null;openModal('<h3>عميل جديد</h3><button class="btn" style="background:#5b6b7d;margin-bottom:10px" onclick="pickContact()">📱 جيب الاسم والرقم من جهات الاتصال</button><label>الاسم</label><input id="c_name"><label>رقم التليفون (اختياري)</label><input id="c_ph" inputmode="tel"><label>حساب قديم (اختياري)</label><input id="c_old" inputmode="decimal" placeholder="المبلغ اللي عليه من قبل"><label>ملاحظات (اختياري)</label><textarea id="c_note" rows="2" style="width:100%"></textarea>'+photoField()+'<button class="btn green" onclick="saveCust('+(fromPos?1:0)+')">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>')}
+function addCustomer(fromPos){pendPhoto=null;openModal('<h3>عميل جديد</h3><button class="btn" style="background:#5b6b7d;margin-bottom:10px" onclick="pickContact()">📱 جيب الاسم والرقم من جهات الاتصال</button><label>الاسم</label><input id="c_name"><label>رقم التليفون (اختياري)</label><input id="c_ph" inputmode="tel" dir="ltr" style="text-align:right"><label>حساب قديم (اختياري)</label><input id="c_old" inputmode="decimal" placeholder="المبلغ اللي عليه من قبل"><label>ملاحظات (اختياري)</label><textarea id="c_note" rows="2" style="width:100%"></textarea>'+photoField()+'<button class="btn green" onclick="saveCust('+(fromPos?1:0)+')">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>')}
 function saveCust(fp){var n=document.getElementById("c_name").value.trim();if(!n){toast("اكتب اسم العميل");return}var c={name:n,phone:phStore(document.getElementById("c_ph").value)};var ob=r2(num(document.getElementById("c_old").value));if(ob)c.old=ob;var nt=document.getElementById("c_note").value.trim();if(nt)c.note=nt;if(pendPhoto)c.photo=pendPhoto;if(!commit(function(){c.id=id();S.customers.push(c)}))return;if(fp)cartCust=String(c.id);closeModal();render()}
 function custDetail(cid){var c=cust(cid);var o=owed(cid);
  var ev=[];S.sales.filter(function(s){return s.cid===cid}).forEach(function(s){ev.push({ts:s.ts,t:"s",s:s})});S.payments.filter(function(p){return p.cid===cid}).forEach(function(p){ev.push({ts:p.ts,t:"p",p:p})});A("charges").filter(function(x){return x.cid===cid}).forEach(function(x){ev.push({ts:x.ts,t:"c",c:x})});RETS().filter(function(r){return r.cid===cid}).forEach(function(r){ev.push({ts:r.ts,t:"r",r:r})});ev.sort(function(a,b){return b.ts-a.ts});
@@ -1602,9 +1602,22 @@ function pickPhoto(inp){var f=inp.files[0];var info=document.getElementById("c_p
   im.src=rd.result};rd.readAsDataURL(f)}
 function viewPhoto(cid){var c=cust(cid);if(!c||!c.photo)return;openModal('<img src="'+c.photo+'" style="width:100%;border-radius:8px"><div style="height:8px"></div><button class="btn gray" onclick="custDetail('+cid+')">رجوع</button><div style="height:8px"></div><button class="btn red" onclick="delPhoto('+cid+')">حذف الصورة</button>')}
 function delPhoto(cid){if(!confirm("حذف الصورة؟"))return;var c=cust(cid);if(!commit(function(){delete c.photo}))return;render();custDetail(cid)}
-function editOld(cid){var c=cust(cid);pendPhoto=null;openModal('<h3>حساب قديم - '+esc(c.name)+'</h3><label>الحساب القديم (المبلغ اللي عليه من قبل)</label><input id="e_old" inputmode="decimal" value="'+(c.old||"")+'"><label>ملاحظات</label><textarea id="e_note" rows="3" style="width:100%">'+esc(c.note||"")+'</textarea>'+photoField().replace("صورة فاتورة قديمة (اختياري)",c.photo?"استبدال الصورة (اتركها فاضية للإبقاء عليها)":"صورة فاتورة قديمة (اختياري)")+'<button class="btn green" onclick="saveOld('+cid+')">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="custDetail('+cid+')">إلغاء</button>')}
-function saveOld(cid){var c=cust(cid);var a=r2(num(document.getElementById("e_old").value));var nt=document.getElementById("e_note").value.trim();var ph=pendPhoto;
- if(!commit(function(){if(a)c.old=a;else delete c.old;if(nt)c.note=nt;else delete c.note;if(ph)c.photo=ph}))return;render();custDetail(cid);toast("تم الحفظ")}
+function phHint(v){
+ var el=document.getElementById("e_ph_hint");if(!el)return;
+ var raw=String(v==null?"":v).trim(),w=egMobile(raw);
+ if(!raw){el.style.color="#5b6b7d";el.textContent="سيبه فاضي لو مفيش رقم"}
+ else if(w){el.style.color="#1b8a4b";el.textContent="هيتحفظ كده: +"+w}
+ else{el.style.color="#a23";el.textContent="مش موبايل مصري صالح — لازم يبدأ بـ 010 أو 011 أو 012 أو 015 ويكون 11 رقم"}
+}
+function editOld(cid){var c=cust(cid);pendPhoto=null;openModal('<h3>تعديل بيانات العميل - '+esc(c.name)+'</h3><label>رقم التليفون (واتساب)</label><input id="e_ph" inputmode="tel" dir="ltr" style="text-align:right" value="'+esc(c.phone||"")+'" oninput="phHint(this.value)"><div id="e_ph_hint" style="font-size:13px;margin:4px 0 12px"></div><label>الحساب القديم (المبلغ اللي عليه من قبل)</label><input id="e_old" inputmode="decimal" value="'+(c.old||"")+'"><label>ملاحظات</label><textarea id="e_note" rows="3" style="width:100%">'+esc(c.note||"")+'</textarea>'+photoField().replace("صورة فاتورة قديمة (اختياري)",c.photo?"استبدال الصورة (اتركها فاضية للإبقاء عليها)":"صورة فاتورة قديمة (اختياري)")+'<button class="btn green" onclick="saveOld('+cid+')">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="custDetail('+cid+')">إلغاء</button>');
+ phHint(c.phone||"")}
+function saveOld(cid){var c=cust(cid);
+ var phv=String(document.getElementById("e_ph").value||"").trim(),oldph=String(c.phone||"").trim(),w=egMobile(phv);
+ if(phv&&!w&&phv!==oldph){phHint(phv);toast("الرقم ده مش موبايل مصري صالح — صححه أو سيبه فاضي");return}
+ var newph=w?("+"+w):phv;
+ var a=r2(num(document.getElementById("e_old").value));var nt=document.getElementById("e_note").value.trim();var ph=pendPhoto;
+ if(!commit(function(){if(a)c.old=a;else delete c.old;if(nt)c.note=nt;else delete c.note;if(ph)c.photo=ph;if(newph)c.phone=newph;else delete c.phone}))return;
+ render();custDetail(cid);toast("تم الحفظ")}
 var CC=[],ccSearch="",CCCID=0;
 function ccOpen(cid){CC=[];ccSearch="";CCCID=cid;ccRender()}
 function ccRender(){var cid=CCCID;var c=cust(cid);if(!c)return;
