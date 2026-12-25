@@ -88,12 +88,12 @@ th{background:#eef2f5;padding:8px 6px;border-bottom:1px solid #cfd8e0}
 </style>
 </head>
 <body>
-<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v72</small></header>
+<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v73</small></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
 "use strict";
-var APPVER="v72";
+var APPVER="v73";
 var KEY="cashier_v1";var LOADWARN="";
 var S=load();
 var tab="home";
@@ -280,7 +280,7 @@ function receiptText(s){var c=s.cid?cust(s.cid):null;var t=(S.settings.shop||"ف
  var rest=r2(saleTotal(s)-s.paid);if(rest>0)t+="الباقي: "+fmt(rest)+" ج.م\n";if(c&&owed(c.id)>0)t+="إجمالي المطلوب منك: "+fmt(owed(c.id))+" ج.م\n";return t+"شكرا لتعاملكم"}
 function showReceipt(sid){var s=S.sales.find(function(x){return x.id===sid});var txt=receiptText(s);var c=s.cid?cust(s.cid):null;
  var ph=c&&c.phone?waLink(c.phone):"";
- openModal('<h3>✅ تم البيع</h3><div class="rec">'+esc(txt)+'</div><div style="height:8px"></div><button class="btn green" onclick="invPdfShare('+sid+')">📄 مشاركة الفاتورة PDF (واتساب)</button><div style="height:8px"></div><a class="btn" style="display:block;text-align:center;text-decoration:none;background:#5b6b7d;border-radius:10px;padding:12px;color:#fff;font-weight:700" href="https://wa.me/'+ph+'?text='+encodeURIComponent(txt)+'" target="_blank">📤 إرسال كنص واتساب</a><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إغلاق</button>')}
+ openModal('<h3>✅ تم البيع</h3><div class="rec">'+esc(txt)+'</div><div style="height:8px"></div><button class="btn green" onclick="invPdfShare('+sid+')">📄 إرسال الفاتورة PDF على واتساب</button><div style="height:8px"></div><a class="btn" style="display:block;text-align:center;text-decoration:none;background:#5b6b7d;border-radius:10px;padding:12px;color:#fff;font-weight:700" href="https://wa.me/'+ph+'?text='+encodeURIComponent(txt)+'" target="_blank">📤 إرسال كنص واتساب</a><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إغلاق</button>')}
 function delSale(sid){var s=S.sales.find(function(x){return x.id===sid});if(!s)return;
  var rr=(S.returns||[]).filter(function(r){return r.sid===sid});
  if(rr.length){toast("الفاتورة عليها "+rr.length+" مرتجع - امسح المرتجع الأول");return}
@@ -824,14 +824,30 @@ function pdfSaveFile(blob,name){
  var u=URL.createObjectURL(blob),a=document.createElement("a");
  a.href=u;a.download=name;document.body.appendChild(a);a.click();
  setTimeout(function(){try{a.remove();URL.revokeObjectURL(u)}catch(e){}},60000)}
-function pdfShare(blob,name){
+var PDF_LAST=null;
+function pdfFallback(blob,name,extra){
+ PDF_LAST={b:blob,n:name};
+ openModal('<h3>📤 إرسال الملف</h3><div class="s">المتصفح ده مش فتح قائمة المشاركة بالملف مباشرة. تقدر تبعته من هنا:</div>'+
+  (extra||"")+
+  '<button class="btn" style="background:#5b6b7d" onclick="pdfOpenTab()">📄 افتح الملف وابعته من قائمة المتصفح</button><div style="height:8px"></div>'+
+  '<button class="btn gray" onclick="pdfDownloadLast()">📥 نزّل الملف على التليفون</button><div style="height:8px"></div>'+
+  '<button class="btn gray" onclick="closeModal()">إغلاق</button>')}
+function pdfOpenTab(){if(!PDF_LAST)return;
+ var u=URL.createObjectURL(PDF_LAST.b);
+ try{window.open(u,"_blank")}catch(e){}
+ setTimeout(function(){try{URL.revokeObjectURL(u)}catch(e){}},120000)}
+function pdfDownloadLast(){if(!PDF_LAST)return;pdfSaveFile(PDF_LAST.b,PDF_LAST.n);toast("الملف نزل — ابعته من واتساب 📎")}
+/* لازم تتنادى جوه الضغطة نفسها عشان المتصفح يسمح بقائمة المشاركة */
+function pdfShare(blob,name,extra){
  var f=null;try{f=new File([blob],name,{type:"application/pdf"})}catch(e){}
- if(f&&navigator.canShare&&navigator.canShare({files:[f]})){
-  navigator.share({files:[f],title:name}).then(function(){toast("اتفتحت المشاركة — اختار واتساب ✅")})
-   .catch(function(e){if(e&&e.name==="AbortError"){toast("اتلغت المشاركة")}else{pdfSaveFile(blob,name);toast("المشاركة مش متاحة — الملف نزل على التليفون، ابعته من واتساب 📎")}});
-  return}
- pdfSaveFile(blob,name);
- toast("المشاركة مش متاحة هنا — الملف نزل على التليفون، ابعته من واتساب 📎")}
+ if(!f||!navigator.share){pdfFallback(blob,name,extra);return}
+ try{
+  var p=navigator.share({files:[f],title:name});
+  if(p&&p.then){p.then(function(){toast("اختار واتساب وابعت ✅")})
+   .catch(function(e){if(e&&e.name==="AbortError")return;pdfFallback(blob,name,extra)});
+   return}
+  return;
+ }catch(e){pdfFallback(blob,name,extra)}}
 function pdfShop(){return (S.settings&&S.settings.shop)||"فاتورة"}
 function pdfPh(p){var w=egMobile(p);return w?("\u2066+"+w+"\u2069"):String(p==null?"":p)}
 
@@ -869,11 +885,11 @@ function pdfInvoiceDoc(s){
  return doc}
 function invPdfShare(sid){
  var s=S.sales.find(function(x){return x.id===sid});if(!s){toast("الفاتورة مش موجودة");return}
- toast("بجهز ملف الفاتورة…");
- setTimeout(function(){
-  try{var b=pdfBlob(pdfInvoiceDoc(s));pdfShare(b,"فاتورة-"+s.id+".pdf")}
-  catch(e){toast("مش عرفت أجهز الملف")}
- },80)}
+ var c=s.cid?cust(s.cid):null;
+ var extra="";
+ if(c&&c.phone)extra='<a class="btn" style="display:block;text-align:center;text-decoration:none;background:#25a244;color:#fff;font-weight:700" target="_blank" href="https://wa.me/'+waLink(c.phone)+'?text='+encodeURIComponent(receiptText(s))+'">📤 إرسال الفاتورة كنص على واتساب</a><div style="height:8px"></div>';
+ try{var b=pdfBlob(pdfInvoiceDoc(s));pdfShare(b,"invoice-"+s.id+".pdf",extra)}
+ catch(e){toast("مش عرفت أجهز الملف")}}
 
 function pdfStmtHead(doc){
  pdfBand(doc,doc.y+12,46,"#eef3f7");
@@ -939,13 +955,10 @@ function pdfStatementDoc(cid){
  return doc}
 function stmtPdfShare(cid){
  var c=cust(cid);if(!c){toast("العميل مش موجود");return}
- toast("بجهز كشف الحساب…");
- setTimeout(function(){
-  try{var d=pdfStatementDoc(cid);if(!d)return;var b=pdfBlob(d);
-   var nm=String(c.name||"عميل").replace(/[\\\/:*?"<>|]/g," ").trim();
-   pdfShare(b,"كشف-حساب-"+nm+".pdf")}
-  catch(e){toast("مش عرفت أجهز الملف")}
- },80)}
+ var extra="";
+ if(c.phone)extra='<a class="btn" style="display:block;text-align:center;text-decoration:none;background:#25a244;color:#fff;font-weight:700" target="_blank" href="https://wa.me/'+waLink(c.phone)+'?text='+encodeURIComponent("أهلا "+c.name+"، المطلوب منكم عندنا: "+fmt(owed(cid))+" ج.م")+'">📤 تذكير بالمبلغ على واتساب</a><div style="height:8px"></div>';
+ try{var d=pdfStatementDoc(cid);if(!d)return;var b=pdfBlob(d);pdfShare(b,"statement-"+cid+".pdf",extra)}
+ catch(e){toast("مش عرفت أجهز الملف")}}
 function printSale(){document.body.classList.add("printing");try{window.print()}catch(e){toast("الطباعة مش متاحة هنا")}setTimeout(function(){document.body.classList.remove("printing")},800)}
 try{window.addEventListener("beforeprint",function(){if(document.getElementById("modal"))document.body.classList.add("printing")});window.addEventListener("afterprint",function(){document.body.classList.remove("printing")})}catch(e){}
 function salePhotoHtml(s){
@@ -1002,7 +1015,7 @@ function saleModal(sid){var s=S.sales.find(function(x){return x.id===sid});if(!s
  h+='<button class="btn" style="background:#c98a00" onclick="retOpen('+s.id+')">↩️ مرتجع من الفاتورة</button>';
  h+='<button class="btn" style="background:#5b6b7d" onclick="editSaleOpen('+s.id+')">✏️ تعديل الفاتورة</button>';
  var _ph=c&&c.phone?waLink(c.phone):"";
- h+='<button class="btn green" onclick="invPdfShare('+s.id+')">📄 مشاركة الفاتورة PDF (واتساب)</button>';
+ h+='<button class="btn green" onclick="invPdfShare('+s.id+')">📄 إرسال الفاتورة PDF على واتساب</button>';
  h+='<a class="btn" style="display:block;text-align:center;text-decoration:none;background:#5b6b7d;color:#fff;font-weight:700" href="https://wa.me/'+_ph+'?text='+encodeURIComponent(receiptText(s))+'" target="_blank">📤 إرسال كنص واتساب</a>';
  h+='<button class="btn" style="background:#5b6b7d" onclick="printSale()">🖨️ طباعة الفاتورة</button>';
  h+='<div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إغلاق</button><div style="height:8px"></div><button class="btn red" onclick="delSale('+s.id+')">إلغاء الفاتورة (الكميات ترجع للمخزن)</button>';
@@ -1479,7 +1492,7 @@ function custDetail(cid){var c=cust(cid);var o=owed(cid);
  var ev=[];S.sales.filter(function(s){return s.cid===cid}).forEach(function(s){ev.push({ts:s.ts,t:"s",s:s})});S.payments.filter(function(p){return p.cid===cid}).forEach(function(p){ev.push({ts:p.ts,t:"p",p:p})});A("charges").filter(function(x){return x.cid===cid}).forEach(function(x){ev.push({ts:x.ts,t:"c",c:x})});RETS().filter(function(r){return r.cid===cid}).forEach(function(r){ev.push({ts:r.ts,t:"r",r:r})});ev.sort(function(a,b){return b.ts-a.ts});
  var h='<h3>'+esc(c.name)+'</h3><div class="stats"><div class="stat"><span>إجمالي المشتريات</span><b>'+fmt(custBought(cid))+'</b></div><div class="stat '+(o>0?"r":"g")+'"><span>'+(o<0?"له عندنا":"المطلوب منه")+'</span><b>'+fmt(Math.abs(o))+'</b></div></div>';
  if(c.phone)h+='<div class="item"><div><div class="n" style="direction:ltr;text-align:right">📞 '+esc(phDisp(c.phone))+'</div></div>'+(telNum(c.phone)?'<a class="btn" style="text-decoration:none;padding:9px 16px;background:#3c627f" href="tel:'+esc(telNum(c.phone))+'">اتصال</a>':'')+'</div>';
- h+='<button class="btn" style="background:#3c627f" onclick="stmtPdfShare('+cid+')">📄 كشف حساب PDF (واتساب)</button>';
+ h+='<button class="btn" style="background:#3c627f" onclick="stmtPdfShare('+cid+')">📄 كشف الحساب PDF على واتساب</button>';
  h+='<div class="item"><div><div class="n">حساب قديم: '+(c.old?fmt(c.old)+' ج.م':'لا يوجد')+'</div>'+(c.note?'<div class="s">'+esc(c.note)+'</div>':'')+(c.photo?'<img src="'+c.photo+'" onclick="viewPhoto('+cid+')" style="width:90px;border-radius:8px;margin-top:6px;display:block">':'')+'</div><button class="sm" onclick="editOld('+cid+')">تعديل</button></div>'+
  '<button class="btn" style="background:#c98a00" onclick="ccOpen('+cid+')">🧾 بضاعة على الحساب (تنزل من المخزن)</button><div style="height:8px"></div>'+
  '<div class="row"><button class="btn" style="background:#7d8794" onclick="chargeModal('+cid+')">➕ مبلغ من غير مخزن</button><button class="btn green" onclick="payModal('+cid+')">💵 سدّد</button></div><div style="height:10px"></div><h3>الحركات</h3>';
