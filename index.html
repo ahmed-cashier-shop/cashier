@@ -88,12 +88,12 @@ th{background:#eef2f5;padding:8px 6px;border-bottom:1px solid #cfd8e0}
 </style>
 </head>
 <body>
-<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v74</small></header>
+<header><span>🧾 كاشير المحل</span><small id="hdate"></small><small id="ver" style="font-size:11px;opacity:.75;background:rgba(255,255,255,.16);border-radius:6px;padding:2px 6px">v75</small></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
 "use strict";
-var APPVER="v74";
+var APPVER="v75";
 var KEY="cashier_v1";var LOADWARN="";
 var S=load();
 var tab="home";
@@ -1481,12 +1481,123 @@ function vCust(){
  if(S.customers.length)h+='<div class="stats"><div class="stat r"><span>إجمالي المطلوب من العملاء</span><b>'+money(debt)+'</b></div><div class="stat"><span>عدد العملاء</span><b>'+S.customers.length+'</b></div></div>';
  h+='<div class="card"><div id="cust_list">'+custListHtml()+'</div></div>';
  return h}
-function pickContact(){if(!(navigator.contacts&&navigator.contacts.select)){toast("المتصفح ده مش بيدعم الجلب من جهات الاتصال - اكتب الرقم بإيدك");return}
- try{navigator.contacts.select(["name","tel"],{multiple:false}).then(function(cs){if(!cs||!cs.length)return;var c=cs[0];var n=(c.name&&c.name[0])?String(c.name[0]):"";var t=(c.tel&&c.tel[0])?String(c.tel[0]).replace(/\s+/g,""):"";
-  var ni=document.getElementById("c_name"),pi=document.getElementById("c_ph");
-  if(n&&ni)ni.value=n;if(t&&pi)pi.value=t;toast("اتجاب من جهات الاتصال - عدّل لو محتاج")}).catch(function(){toast("مفيش إذن لجهات الاتصال - اكتب الرقم بإيدك")})}
- catch(e){toast("مش متاح هنا - اكتب الرقم بإيدك")}}
-function addCustomer(fromPos){pendPhoto=null;openModal('<h3>عميل جديد</h3><button class="btn" style="background:#5b6b7d;margin-bottom:10px" onclick="pickContact()">📱 جيب الاسم والرقم من جهات الاتصال</button><label>الاسم</label><input id="c_name"><label>رقم التليفون (اختياري)</label><input id="c_ph" inputmode="tel" dir="ltr" style="text-align:right"><label>حساب قديم (اختياري)</label><input id="c_old" inputmode="decimal" placeholder="المبلغ اللي عليه من قبل"><label>ملاحظات (اختياري)</label><textarea id="c_note" rows="2" style="width:100%"></textarea>'+photoField()+'<button class="btn green" onclick="saveCust('+(fromPos?1:0)+')">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>')}
+/* ===== جهات الاتصال: جلب اسم ورقم العميل ===== */
+var CTKEY="cashier_contacts_v1",CTS={fromPos:0,draft:{},list:[],rows:[]};
+function ctIsSam(){return /SamsungBrowser/i.test(navigator.userAgent||"")}
+function ctLoadStore(){try{var r=localStorage.getItem(CTKEY);if(!r)return null;var o=JSON.parse(r);if(!o||!o.list||!o.list.length)return null;return o}catch(e){return null}}
+function ctSaveStore(list,ts){try{localStorage.setItem(CTKEY,JSON.stringify({v:1,ts:ts||Date.now(),list:list}));return true}catch(e){return false}}
+function ctBytesToText(bytes,charset){try{return new TextDecoder(charset||"utf-8").decode(bytes)}catch(e){}try{return new TextDecoder("utf-8").decode(bytes)}catch(x){return ""}}
+function ctFileText(bytes){try{return new TextDecoder("utf-8",{fatal:true}).decode(bytes)}catch(e){}try{return new TextDecoder("windows-1256").decode(bytes)}catch(x){}try{return new TextDecoder("utf-8").decode(bytes)}catch(y){return ""}}
+function ctQpBytes(s){var b=[],i=0;while(i<s.length){var ch=s.charAt(i);if(ch==="="&&/^[0-9A-Fa-f]{2}$/.test(s.substr(i+1,2))){b.push(parseInt(s.substr(i+1,2),16));i+=3}else{b.push(s.charCodeAt(i)&255);i++}}return new Uint8Array(b)}
+function ctUnfold(txt){var ls=String(txt||"").replace(/\r\n/g,"\n").replace(/\r/g,"\n").split("\n"),o=[];
+ for(var i=0;i<ls.length;i++){var L=ls[i];
+  if(o.length&&(/^[ \t]/.test(L)||/=$/.test(o[o.length-1]))){var pv=o[o.length-1];if(/=$/.test(pv))pv=pv.slice(0,-1);o[o.length-1]=pv+L.replace(/^[ \t]+/,"")}
+  else o.push(L)}
+ return o}
+function ctParseVcf(txt){var lines=ctUnfold(txt),out=[],cur=null;
+ for(var i=0;i<lines.length;i++){var raw=lines[i];if(!raw)continue;
+  var m=/^([^:]+):([\s\S]*)$/.exec(raw);if(!m)continue;
+  var head=m[1],val=m[2],ci=head.indexOf(";");
+  var key=(ci>-1?head.slice(0,ci):head).toUpperCase().replace(/^[^.]*\./,"").trim();
+  var params=ci>-1?head.slice(ci+1):"";
+  if(key==="BEGIN"){cur={fn:"",n:"",tels:[]};continue}
+  if(key==="END"){if(cur)ctPushCard(out,cur);cur=null;continue}
+  if(!cur)continue;
+  var qp=/QUOTED-PRINTABLE/i.test(params),csm=/CHARSET\s*=\s*"?([A-Za-z0-9_\-]+)"?/i.exec(params);
+  if(qp)val=ctBytesToText(ctQpBytes(val),csm?csm[1]:"utf-8");
+  else if(/\\n/i.test(val))val=val.replace(/\\n/gi," ");
+  if(key==="FN"){if(!cur.fn)cur.fn=val.trim()}
+  else if(key==="N"){if(!cur.n)cur.n=val}
+  else if(key==="TEL"){var cell=/CELL|MOBILE/i.test(params),d=phoneDigits(val);if(d.length>=7)cur.tels.push({d:d,cell:cell})}
+ }
+ return out}
+function ctPushCard(out,c){var nm=String(c.fn||"").trim();
+ if(!nm&&c.n){var p=String(c.n).split(";"),fam=String(p[0]||"").trim(),giv=String(p[1]||"").trim();nm=(giv+" "+fam).trim()}
+ if(!nm||!c.tels.length)return;var seen={};
+ c.tels.forEach(function(t){if(seen[t.d])return;seen[t.d]=1;out.push({name:nm,tel:t.d,cell:t.cell?1:0})})}
+function ctMerge(newList){var st=ctLoadStore(),base=st?st.list:[],map={},merged=[];
+ base.concat(newList||[]).forEach(function(x){if(!x||!x.name)return;var d=phoneDigits(x.tel);if(d.length<7)return;var k=String(x.name).trim()+"|"+d;if(map[k])return;map[k]=1;merged.push({name:String(x.name).trim().slice(0,80),tel:d,cell:x.cell?1:0})});
+ if(merged.length>5000)merged=merged.slice(0,5000);
+ try{merged.sort(function(a,b){return String(a.name).localeCompare(String(b.name),"ar")})}catch(e){}
+ ctSaveStore(merged);return merged}
+function ctRowsHtml(q){var qq=String(q||"").trim(),qd=phoneDigits(qq),ql=qq.toLowerCase(),rows=[];
+ CTS.list.forEach(function(c){var ok;
+  if(!qq)ok=true;
+  else if(qd)ok=phoneDigits(c.tel).indexOf(qd)>-1||phoneDigits(c.tel).indexOf(qd.replace(/^0+/,""))>-1||(c.name||"").toLowerCase().indexOf(ql)>-1;
+  else ok=(c.name||"").toLowerCase().indexOf(ql)>-1;
+  if(ok)rows.push(c)});
+ var lim=rows.slice(0,60);CTS.rows=lim;
+ if(!lim.length)return '<div class="empty">مفيش جهة اتصال بالاسم أو الرقم ده</div>';
+ var h='';
+ lim.forEach(function(c,i){var lb=egMobile(c.tel)?'':' · أرضي';h+='<div class="item tap" onclick="ctFill('+i+')"><div><div class="n">'+esc(c.name)+'</div><div class="s" style="direction:ltr;text-align:right">'+esc(phDisp(c.tel))+lb+'</div></div></div>'});
+ if(rows.length>lim.length)h+='<div class="s" style="padding:6px 0">فيه '+rows.length+' نتيجة — اكتب حرفين كمان علشان البحث يضيّق</div>';
+ return h}
+function ctSearch(q){var el=document.getElementById("ctList");if(el)el.innerHTML=ctRowsHtml(q)}
+function ctOpen(msg){var st=ctLoadStore();CTS.list=st?st.list:[];
+ var h='<h3>📱 من جهات الاتصال</h3>';
+ if(msg)h+='<div class="s" style="background:#fff6d8;border:1px solid #e6c980;border-radius:9px;padding:8px;margin-bottom:8px">'+esc(msg)+'</div>';
+ if(CTS.list.length){
+  h+='<input id="ctQ" placeholder="🔍 ابحث بالاسم أو الرقم" autocomplete="off" oninput="ctSearch(this.value)">';
+  h+='<div id="ctList" style="max-height:44vh;overflow:auto;border:1px solid #e2e8f0;border-radius:9px;padding:0 8px"></div>';
+  h+='<div class="s" style="margin:6px 0">'+CTS.list.length+' جهة اتصال · آخر تحديث '+ctDate(st.ts)+'</div>';
+ }else{
+  h+='<div class="s">متصفح سامسونج مش بيفتح قائمة جهات الاتصال من جوه البرنامج. استورد ملف جهات الاتصال مرة واحدة، وبعد كده تختار العميل من قائمة هنا بضغطة.</div>';
+  h+='<div class="s" style="margin:8px 0;line-height:1.95"><b>إزاي تطلّع ملف جهات الاتصال (مرة واحدة بس):</b><br>١) افتح تطبيق «جهات الاتصال»<br>٢) «⋮ المزيد» ← «إدارة جهات الاتصال»<br>٣) «استيراد/تصدير جهات الاتصال» ← «تصدير» ← «التخزين الداخلي»<br>٤) الملف بيتحفظ باسم \u2066contacts.vcf\u2069 في «التخزين الداخلي» (ساعات في «التنزيلات»)<br>٥) ارجع هنا ودوس الزرار اللي تحت واختاره</div>';
+ }
+ h+='<div style="position:relative"><button class="btn" style="background:#5b6b7d">📇 '+(CTS.list.length?'استيراد ملف جديد':'اختار ملف جهات الاتصال (vcf)')+'</button><input type="file" accept=".vcf,.vcard,.txt,text/vcard,text/x-vcard,text/directory,text/plain" onchange="ctFilePicked(this)" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:40px"></div>';
+ h+='<details style="margin:8px 0"><summary class="s" style="text-align:right">أو الصق اسم ورقم من أي مكان</summary><textarea id="ctPaste" rows="2" placeholder="مثال: محمد علي 01019673664"></textarea><button class="btn" style="background:#5b6b7d" onclick="ctPasteGo()">حط الاسم والرقم</button></details>';
+ if(navigator.contacts&&navigator.contacts.select)h+='<div class="s" style="text-align:center;margin:6px 0"><a href="#" style="color:#3c627f" onclick="ctNativeTry();return false">جرّب قائمة المتصفح نفسها</a></div>';
+ h+='<div style="height:6px"></div><button class="btn gray" onclick="ctBack()">رجوع</button>';
+ openModal(h);
+ if(CTS.list.length){ctSearch("");var q=document.getElementById("ctQ");if(q)q.focus()}}
+function ctDate(ts){var d=dayKey(ts),p=String(d).split('-');return p.length===3?(p[2]+'/'+p[1]+'/'+p[0]):d}
+function ctBack(){addCustomerForm(CTS.fromPos,CTS.draft)}
+function ctFillData(nm,tel){var d=CTS.draft||{};
+ var ph=phStore(tel)||String(tel||"");
+ addCustomerForm(CTS.fromPos,{name:nm||d.name||"",ph:ph,old:d.old||"",note:d.note||""});
+ var hi=document.getElementById("ctHint");if(hi){hi.style.display="block";hi.textContent="اتجاب من جهات الاتصال — راجع الاسم والرقم وبعدين دوس «حفظ»"}}
+function ctFill(k){var r=CTS.rows[k];if(!r)return;ctFillData(r.name,r.tel)}
+function ctFilePicked(inp){var f=inp&&inp.files&&inp.files[0];if(!f)return;
+ var fr=new FileReader();
+ fr.onload=function(){var bytes=new Uint8Array(fr.result||[]),txt=ctFileText(bytes),cards=ctParseVcf(txt);
+  if(!cards.length){ctOpen("الملف ده مفيهوش أرقام تليفون — جرّب ملف تاني (vcf)");return}
+  var before=(ctLoadStore()||{list:[]}).list.length,merged=ctMerge(cards),added=merged.length-before;
+  ctOpen("اتضاف "+added+" جهة اتصال (الإجمالي "+merged.length+")")};
+ fr.onerror=function(){ctOpen("مش عرفت أقرا الملف — جرّب تاني")};
+ fr.readAsArrayBuffer(f)}
+function ctPasteGo(){var el=document.getElementById("ctPaste"),t=String(el?el.value:"").trim();
+ if(!t){toast("الصق الاسم والرقم الأول");return}
+ var cards=/BEGIN:VCARD/i.test(t)?ctParseVcf(t):[],nm="",tel="";
+ if(cards.length){nm=cards[0].name;tel=cards[0].tel}
+ else{var m=/(\+?\d[\d\s\-()٠-٩۰-۹]{6,})/.exec(t);
+  if(m){tel=m[1];nm=(t.slice(0,m.index)+" "+t.slice(m.index+m[1].length)).replace(/[,،;:|]+/g," ").replace(/\s+/g," ").trim()}}
+ if(!phoneDigits(tel)){toast("مالقيتش رقم في النص ده");return}
+ ctFillData(nm,tel)}
+function custDraft(){var g=function(id){var e=document.getElementById(id);return e?e.value:""};return {name:g("c_name"),ph:g("c_ph"),old:g("c_old"),note:g("c_note")}}
+function ctNativeTry(){
+ if(!(navigator.contacts&&navigator.contacts.select)){ctOpen("المتصفح ده مش بيفتح قائمة جهات الاتصال — اختار من القائمة أو استورد الملف");return}
+ try{navigator.contacts.select(["name","tel"],{multiple:false}).then(function(cs){
+   if(!cs||!cs.length)return;
+   var c=cs[0],nm=(c.name&&c.name[0])?String(c.name[0]):"",t=(c.tel&&c.tel[0])?String(c.tel[0]):"";
+   ctFillData(nm,t)}).catch(function(){ctOpen("المتصفح رفض فتح قائمة جهات الاتصال — اختار من القائمة أو استورد الملف")})}
+ catch(e){ctOpen("قائمة جهات الاتصال مش متاحة هنا — اختار من القائمة أو استورد الملف")}}
+function pickContact(fromPos){var d=custDraft();CTS.fromPos=fromPos||0;CTS.draft=d;
+ if(ctIsSam()){ctOpen("");return}
+ if(!(navigator.contacts&&navigator.contacts.select)){ctOpen("المتصفح ده مش بيفتح قائمة جهات الاتصال — اختار من القائمة أو استورد الملف");return}
+ ctNativeTry()}
+function addCustomer(fromPos){pendPhoto=null;addCustomerForm(fromPos,{})}
+function addCustomerForm(fromPos,d){d=d||{};
+ var h='<h3>عميل جديد</h3>';
+ h+='<button class="btn" style="background:#5b6b7d;margin-bottom:6px" onclick="pickContact('+(fromPos?1:0)+')">📱 جيب الاسم والرقم من جهات الاتصال</button>';
+ h+='<div id="ctHint" class="s" style="display:none;color:#1b8a4b;font-weight:700;margin:0 0 6px"></div>';
+ h+='<label>الاسم</label><input id="c_name" value="'+esc(d.name||"")+'">';
+ h+='<label>رقم التليفون (اختياري)</label><input id="c_ph" value="'+esc(d.ph||"")+'" inputmode="tel" dir="ltr" style="text-align:right">';
+ h+='<label>حساب قديم (اختياري)</label><input id="c_old" value="'+esc(d.old||"")+'" inputmode="decimal" placeholder="المبلغ اللي عليه من قبل">';
+ h+='<label>ملاحظات (اختياري)</label><textarea id="c_note" rows="2" style="width:100%">'+esc(d.note||"")+'</textarea>';
+ h+=photoField();
+ h+='<button class="btn green" onclick="saveCust('+(fromPos?1:0)+')">حفظ</button><div style="height:8px"></div><button class="btn gray" onclick="closeModal()">إلغاء</button>';
+ openModal(h)}
+
 function saveCust(fp){var n=document.getElementById("c_name").value.trim();if(!n){toast("اكتب اسم العميل");return}var c={name:n,phone:phStore(document.getElementById("c_ph").value)};var ob=r2(num(document.getElementById("c_old").value));if(ob)c.old=ob;var nt=document.getElementById("c_note").value.trim();if(nt)c.note=nt;if(pendPhoto)c.photo=pendPhoto;if(!commit(function(){c.id=id();S.customers.push(c)}))return;if(fp)cartCust=String(c.id);closeModal();render()}
 function vcfText(c){
  var nm=String((c&&c.name)||"").replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/[\r\n]+/g," ").trim();
