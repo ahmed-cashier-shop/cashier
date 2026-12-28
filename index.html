@@ -1544,12 +1544,14 @@ function ctOpen(msg){var st=ctLoadStore();CTS.list=st?st.list:[];
   h+='<div class="s">متصفح سامسونج مش بيفتح قائمة جهات الاتصال من جوه البرنامج. استورد ملف جهات الاتصال مرة واحدة، وبعد كده تختار العميل من قائمة هنا بضغطة.</div>';
   h+='<div class="s" style="margin:8px 0;line-height:1.95"><b>إزاي تطلّع ملف جهات الاتصال (مرة واحدة بس):</b><br>١) افتح تطبيق «جهات الاتصال»<br>٢) «⋮ المزيد» ← «إدارة جهات الاتصال»<br>٣) «استيراد/تصدير جهات الاتصال» ← «تصدير» ← «التخزين الداخلي»<br>٤) الملف بيتحفظ باسم \u2066contacts.vcf\u2069 في «التخزين الداخلي» (ساعات في «التنزيلات»)<br>٥) ارجع هنا ودوس الزرار اللي تحت واختاره</div>';
  }
+ h+='<div id="ctPasteBox" style="display:none"><textarea id="ctPaste" rows="2" placeholder="مثال: محمد علي 01019673664"></textarea><button class="btn" style="background:#5b6b7d" onclick="ctPasteGo()">حط الاسم والرقم</button></div>';
  h+='<div style="position:relative"><button class="btn" style="background:#5b6b7d">📇 '+(CTS.list.length?'استيراد ملف جديد':'اختار ملف جهات الاتصال (vcf)')+'</button><input type="file" accept=".vcf,.vcard,.txt,text/vcard,text/x-vcard,text/directory,text/plain" onchange="ctFilePicked(this)" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:40px"></div>';
- h+='<details style="margin:8px 0"><summary class="s" style="text-align:right">أو الصق اسم ورقم من أي مكان</summary><textarea id="ctPaste" rows="2" placeholder="مثال: محمد علي 01019673664"></textarea><button class="btn" style="background:#5b6b7d" onclick="ctPasteGo()">حط الاسم والرقم</button></details>';
+ h+='<div id="ctPasteHead" class="s" style="cursor:pointer;text-align:right;font-weight:700;color:#3c627f;padding:8px 2px" onclick="ctPasteToggle()">➕ أو الصق اسم ورقم من أي مكان</div>';
  if(navigator.contacts&&navigator.contacts.select)h+='<div class="s" style="text-align:center;margin:6px 0"><a href="#" style="color:#3c627f" onclick="ctNativeTry();return false">جرّب قائمة المتصفح نفسها</a></div>';
  h+='<div style="height:6px"></div><button class="btn gray" onclick="ctBack()">رجوع</button>';
  openModal(h);
  if(CTS.list.length){ctSearch("");var q=document.getElementById("ctQ");if(q)q.focus()}}
+function ctPasteToggle(){var b=document.getElementById("ctPasteBox"),hd=document.getElementById("ctPasteHead");if(!b)return;var open=(b.style.display==="none");b.style.display=open?"block":"none";if(hd)hd.textContent=(open?"➖":"➕")+" أو الصق اسم ورقم من أي مكان";if(open){var t=document.getElementById("ctPaste");if(t)t.focus()}}
 function ctDate(ts){var d=dayKey(ts),p=String(d).split('-');return p.length===3?(p[2]+'/'+p[1]+'/'+p[0]):d}
 function ctBack(){addCustomerForm(CTS.fromPos,CTS.draft)}
 function ctFillData(nm,tel){var d=CTS.draft||{};
